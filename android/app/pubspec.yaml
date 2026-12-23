@@ -1,0 +1,48 @@
+name: linkctrl
+description: Cross-platform remote control application
+publish_to: 'none'
+version: 1.0.0+1
+build_number: 1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Core utilities
+  syncfusion_flutter_core: ^20.2.5
+  syncfusion_flutter_ui: ^20.2.5
+  # Networking
+  web_socket_channel: ^2.4.0
+  # Shared preferences for settings
+  shared_preferences: ^2.2.2
+  # Device info
+  device_info: ^2.0.2
+  device_info_plus: ^10.0.0
+  # Permission handling
+  permission_handler: ^10.4.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  theme:
+    extends: ThemeData(
+      brightness: Brightness.dark,
+      primarySwatch: Colors.purple,
+      accentColor: Color(0xFF00D1FF), # Electric blue accent
+    ),
+    dark:
+      ThemeData(
+        brightness: Brightness.dark,
+        primaryColor: Color(0xFF0A0A0A),
+        scaffoldBackgroundColor: Color(0xFF121212),
+        accentColor: Color(0xFF00D1FF),
+      ),
+  assets:
+    - assets/icons/
+    - assets/cards/

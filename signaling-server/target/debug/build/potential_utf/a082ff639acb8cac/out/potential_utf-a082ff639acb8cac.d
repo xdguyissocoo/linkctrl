@@ -1,0 +1,7 @@
+/data/user/0/ai.antigem/files/home/projects/LINKCTRL/signaling-server/target/debug/build/potential_utf/a082ff639acb8cac/out/potential_utf-a082ff639acb8cac.d: /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/lib.rs /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/uchar.rs /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/ustr.rs
+
+/data/user/0/ai.antigem/files/home/projects/LINKCTRL/signaling-server/target/debug/build/potential_utf/a082ff639acb8cac/out/libpotential_utf-a082ff639acb8cac.rmeta: /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/lib.rs /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/uchar.rs /data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/ustr.rs
+
+/data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/lib.rs:
+/data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/uchar.rs:
+/data/user/0/ai.antigem/files/home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/potential_utf-0.1.6/src/ustr.rs:

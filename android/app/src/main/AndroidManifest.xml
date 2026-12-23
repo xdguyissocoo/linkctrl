@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.linkctrl.app">
+
+    <!-- Required permissions for remote control functionality -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
+    <!-- Screen capture and recording permissions -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <!-- Optional: File transfer permissions -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+
+    <!-- Required for Android 12+ -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_NOTIFICATION"/>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="LINKCTRL"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.LINKCTRL.Dark">
+
+        <!-- Main launcher activity -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="LINKCTRL"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- Pairing service -->
+        <service
+            android:name=".pairing.PairingService"
+            android:exported="false"/>
+
+        <!-- Remote desktop service -->
+        <service
+            android:name=".remotedesktop.RemoteDesktopService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
+
+        <!-- File transfer service -->
+        <service
+            android:name=".filetransfer.FileTransferService"
+            android:exported="false"/>
+
+        <!-- Clipboard synchronization service -->
+        <service
+            android:name=".clipboard.ClipboardSyncService"
+            android:exported="false"/>
+
+        <!-- Audio streaming service -->
+        <service
+            android:name=".audio.AudioStreamingService"
+            android:exported="false"
+            android:foregroundServiceType="audio"/>
+
+    </application>
+</manifest>

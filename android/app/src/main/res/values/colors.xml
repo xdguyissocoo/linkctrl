@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Application themes -->
+    <style name="Theme.LINKCTRL.Dark" parent="Theme.Material.DayNoActionBar">
+        <item name="android:windowBackground">@color/scaffold_background</item>
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent_color</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowAllowReturnTransitionOverlap">false</item>
+    </style>
+
+    <!-- Color palette for cybersecurity aesthetic -->
+    <color name="scaffold_background">#121212</color>
+    <color name="primary_color">#1A1A1A</color>
+    <color name="primary_dark">#0A0A0A</color>
+    <color name="accent_color">#00D1FF</color> <!-- Electric blue -->
+    <color name="purple_accent">#6A0DAD</color> <!-- Purple accent -->
+    <color name="on_surface">#E0E0E0</color>
+    <color name="on_background">#FFFFFF</color>
+    <color name="surface">#1E1E1E</color>
+    <color="status_bar">#1A1A1A</color>
+
+    <!-- Text styles -->
+    <style name="TextAppearance.App.Title" parent="TextAppearance.Material.BodyLarge">
+        <item name="android:color">@color/on_surface</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.App.Body" parent="TextAppearance.Material.Body2">
+        <item name="android:color">@color/on_background</item>
+    </style>
+
+    <style name="TextAppearance.App.Subtitle" parent="TextAppearance.Material.BodySmall">
+        <item name="android:color">#B0B0B0</item>
+    </style>
+
+    <!-- Divider color -->
+    <color name="divider_color">#333333</color>
+
+    <!-- Permission status colors -->
+    <color name="permission_granted">#00E676</color>
+    <color name="permission_denied">#FF5252</color>
+    <color name="permission_warning">#FFA726</color>

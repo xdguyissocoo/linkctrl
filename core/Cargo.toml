@@ -1,0 +1,32 @@
+[package]
+name = "linkctrl-core"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+# Cross-platform utilities
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"
+env_logger = "0.10"
+
+# Platform-specific
+#[cfg(target_os = "linux")]
+libc = "0.2"
+
+#[cfg(target_os = "windows")]
+winapi = "0.3"
+
+#[cfg(target_os = "macos")]
+objc = "0.2"
+
+# Networking (depends on networking crate)
+linkctrl-networking = { path = "../networking" }
+
+# Signaling (depends on signaling-server crate)
+linkctrl-signaling = { path = "../signaling-server" }
+
+# Cross-platform
+chrono = "0.4"
+base64 = "0.21"
+hex = "0.4"
