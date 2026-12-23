@@ -353,10 +353,6 @@ public class PhoneScreenServerService extends Service {
                 ax.key(p.get("key"));
                 break;
             }
-            case "text": {
-                ax.typeText(p.get("text"));
-                break;
-            }
             case "swipe": {
                 float x1 = flt(p.get("x1"), 0.5f), y1 = flt(p.get("y1"), 0.5f);
                 float x2 = flt(p.get("x2"), 0.5f), y2 = flt(p.get("y2"), 0.5f);

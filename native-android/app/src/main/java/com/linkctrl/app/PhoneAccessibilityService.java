@@ -8,7 +8,6 @@ import android.graphics.Path;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
-import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
  * Injects touch gestures and system actions from the local LINKCTRL control channel.
@@ -82,16 +81,4 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    public boolean typeText(String text) {
-        if (text == null || text.isEmpty()) return false;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return false;
-        AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (focused == null) return false;
-        android.os.Bundle args = new android.os.Bundle();
-        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-        boolean ok = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-        try { focused.recycle(); } catch (Exception ignored) {}
-        return ok;
-    }
 }

@@ -22,7 +22,6 @@ public class PhoneControlPanel {
     private final JFrame frame = new JFrame("LINKCTRL - Phone Screen Control");
     private final JLabel screenLabel = new JLabel("", SwingConstants.CENTER);
     private final JLabel status = new JLabel("Connecting...");
-    private final JTextField textField = new JTextField();
     private final JToolBar bar = new JToolBar();
     private final JPanel south = new JPanel(new BorderLayout(6, 6));
     private final ExecutorService exec = Executors.newCachedThreadPool();
@@ -56,13 +55,7 @@ public class PhoneControlPanel {
         south.setBackground(new Color(20, 20, 24));
         south.setBorder(new EmptyBorder(6, 8, 6, 8));
         status.setForeground(new Color(0x9A9AA5));
-        south.add(status, BorderLayout.NORTH);
-        south.add(textField, BorderLayout.CENTER);
-        JButton send = new JButton("Send Text");
-        style(send, new Color(0x6A0DAD));
-        send.addActionListener(e -> sendText());
-        textField.addActionListener(e -> sendText());
-        south.add(send, BorderLayout.EAST);
+        south.add(status, BorderLayout.CENTER);
         frame.add(south, BorderLayout.SOUTH);
 
         installMouse();
@@ -170,15 +163,6 @@ public class PhoneControlPanel {
         double y = (e.getY() - offY) / (double) drawH;
         if (x < 0 || y < 0 || x > 1 || y > 1) return null;
         return new double[]{x, y};
-    }
-
-    private void sendText() {
-        String t = textField.getText();
-        if (t.isEmpty()) return;
-        textField.setText("");
-        try {
-            post("type=text&text=" + URLEncoder.encode(t, "UTF-8"));
-        } catch (Exception ignored) {}
     }
 
     private void pollLoop() {

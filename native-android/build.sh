@@ -8,7 +8,18 @@ JAVAC="/data/user/0/ai.antigem/files/usr/bin/javac"
 D8="/data/user/0/ai.antigem/files/usr/bin/d8"
 APKSIGNER="/data/user/0/ai.antigem/files/usr/bin/apksigner"
 ZIPALIGN="/data/user/0/ai.antigem/files/usr/bin/zipalign"
-KEYSTORE="/data/user/0/ai.antigem/files/home/projects/ChessBot/keystore/debug.keystore"
+RELEASE_KS="keystore/linkctrl-release.jks"
+if [ -f "$RELEASE_KS" ]; then
+  KEYSTORE="$RELEASE_KS"
+  KS_PASS="linkctrl2026"
+  KEY_PASS="linkctrl2026"
+  KEY_ALIAS="linkctrl"
+else
+  KEYSTORE="/data/user/0/ai.antigem/files/home/projects/ChessBot/keystore/debug.keystore"
+  KS_PASS="android"
+  KEY_PASS="android"
+  KEY_ALIAS=""
+fi
 
 BUILD=build
 rm -rf "$BUILD"
@@ -47,7 +58,9 @@ else
 fi
 
 echo "==> Sign"
-"$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --out "$BUILD/LINKCTRL.apk" "$BUILD/apk/linkctrl-unsigned.apk"
+SIGN_ARGS=(sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS")
+if [ -n "$KEY_ALIAS" ]; then SIGN_ARGS+=(--ks-key-alias "$KEY_ALIAS"); fi
+"$APKSIGNER" "${SIGN_ARGS[@]}" --out "$BUILD/LINKCTRL.apk" "$BUILD/apk/linkctrl-unsigned.apk"
 
 echo "==> Done"
 ls -lh "$BUILD/LINKCTRL.apk"

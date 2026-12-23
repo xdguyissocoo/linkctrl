@@ -94,7 +94,7 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 1. On Android, open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission.
 2. Enable **LINKCTRL** in Android **Accessibility settings** (tap "Accessibility On/Off") so the PC can send taps, swipes and Back/Home/Recents keys.
 3. Tap **Copy Phone Link** (or read the link shown) and paste it into the **Android phone link** field in LINKCTRL Desktop on your PC.
-4. Click **Control Android Phone** on the PC: a live phone-screen window opens. Click/drag/tap on it to control your phone, use Back/Home/Recents buttons, send text, or click **Screen Only** for a full-screen phone view (Esc or double-click restores controls).
+4. Click **Control Android Phone** on the PC: a live phone-screen window opens. Click/drag/tap on it to control your phone, use Back/Home/Recents/Notifications/Quick buttons, or click **Screen Only** for a full-screen phone view (Esc or double-click restores controls).
 5. On the phone, tap **Stop Phone Control / Revoke Token** (or the ongoing notification) to end immediately. Sessions also auto-expire after 10 minutes.
 
 ### PC Notes (all OS)
@@ -118,7 +118,7 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 - Local session/control channel (chat/text/tap/back/home) + file-offer metadata
 - **PC screen view/control** in immersive full screen (only the PC screen shown)
 - **Phone screen sharing server** (MediaProjection, random token, 10-minute expiry, owner stop/revoke)
-- **Accessibility input injector** (taps, swipes, Back/Home/Recents/Notifications/Quick Settings, focused-field text)
+- **Accessibility input injector** (taps, swipes, Back/Home/Recents/Notifications/Quick Settings — does not read window content or other apps)
 
 ### Desktop companion (Windows/Linux/macOS)
 - Local network device discovery
@@ -159,6 +159,23 @@ find src -name "*.java" > build/sources.txt
 javac -source 8 -target 8 -d build/classes @build/sources.txt
 jar cfm dist/LINKCTRL-Desktop.jar manifest.mf -C build/classes .
 ```
+
+## Google Play Protect warning (sideloaded APK)
+LINKCTRL is an open-source local remote-control app. Its screen-sharing + optional Accessibility input features match Play Protect's heuristic for remote-access tools, so sideloading can trigger a warning even though the app only works on your own Wi-Fi and never collects data.
+
+This build is **release-signed** (not debug-signed) and uses a **minimal Accessibility service** (`typeWindowStateChanged`, `canRetrieveWindowContent=false`, gestures only, opt-in). Verify the APK you downloaded matches this SHA-256:
+
+```
+283187f309312834efd3d8683eed459bc5a071fbb9806ca19826e86b815dcebb  LINKCTRL-Android.apk
+```
+
+Install steps when Play Protect blocks the install:
+1. If you see **"Install anyway" / "Install unknown app"**: tap **Details** or **More info** → **Install anyway**. (Installing outside the Play Store requires allowing your Files/browser app under *Settings → Apps → Special access → Install unknown apps*.)
+2. If it says **"Blocked by Play Protect"**: open **Play Store** → tap your profile icon → **Play Protect** → gear icon → temporarily turn **Scan apps with Play Protect** **off** → install the APK → turn scanning back **on**.
+3. Because the signing key changed from debug to release, **uninstall any older LINKCTRL APK first** before installing this one (Android will not overwrite an app signed with a different key).
+4. If you don't want to enable the Accessibility service, you can still use phone→PC screen control; PC→phone taps/swipes/keys require enabling LINKCTRL in Android Accessibility settings.
+
+Open-source audit: https://github.com/xdguyissocoo/linkctrl
 
 ## Security Notes
 - Use Local Mode on trusted networks only (same Wi-Fi/LAN)
