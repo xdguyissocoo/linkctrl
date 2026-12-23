@@ -184,9 +184,8 @@ public class LinkCtrlDesktop {
 
     void refreshIp() { 
         ipLabel.setText("This PC: " + getLocalIp() + "  •  Port: " + TCP_PORT + "  •  ID: " + deviceId); 
-        String base = "http://" + getLocalIp() + ":" + screenPort + "/";
-        String url = base + "?token=" + screenToken;
-        screenShareLabel.setText("Phone control: " + url + "  |  mouse: " + base + "?token=" + screenToken + "&mode=mouse  |  keyboard: " + base + "?token=" + screenToken + "&mode=keyboard");
+        String url = "http://" + getLocalIp() + ":" + screenPort + "/?token=" + screenToken;
+        screenShareLabel.setText("Phone screen link (paste in Android app): " + url);
     }
 
     void startScreenServer() {
@@ -202,12 +201,11 @@ public class LinkCtrlDesktop {
     }
 
     void copyScreenLink() {
-        String base = "http://" + getLocalIp() + ":" + screenPort + "/";
-        String text = "Screen: " + base + "?token=" + screenToken + "\nMouse: " + base + "?token=" + screenToken + "&mode=mouse\nKeyboard: " + base + "?token=" + screenToken + "&mode=keyboard";
+        String text = "http://" + getLocalIp() + ":" + screenPort + "/?token=" + screenToken;
         try {
             java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(text);
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
-            JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen on your phone (same Wi-Fi).");
+            JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen this on your phone (same Wi-Fi). It will show only the PC screen.");
         } catch (Exception e) {
             alert("Could not copy link: " + e.getMessage());
         }

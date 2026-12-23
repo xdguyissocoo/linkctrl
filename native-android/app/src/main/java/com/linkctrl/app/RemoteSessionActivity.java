@@ -79,21 +79,11 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         pcHint.setPadding(0, Ui.dp(this,6),0,Ui.dp(this,8)); pcCard.addView(pcHint);
         final EditText pcLink = new EditText(this); pcLink.setHint("http://192.168.x.x:17832/?token=123456"); pcLink.setTextColor(Ui.TEXT); pcLink.setHintTextColor(Ui.MUTED);
         pcCard.addView(pcLink);
-        LinearLayout pcBtnsRow = Ui.row(this);
-        Button openPc = Ui.blueBtn(this, "Open Screen");
-        Button openMouse = Ui.ghostBtn(this, "Mouse Mode");
-        Button openKbd = Ui.ghostBtn(this, "Keyboard Mode");
-        openPc.setOnClickListener(v -> openPcLink(pcLink, "screen"));
-        openMouse.setOnClickListener(v -> openPcLink(pcLink, "mouse"));
-        openKbd.setOnClickListener(v -> openPcLink(pcLink, "keyboard"));
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1); p2.leftMargin=Ui.dp(this,8);
-        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1); p3.leftMargin=Ui.dp(this,8);
-        openPc.setLayoutParams(p1); openMouse.setLayoutParams(p2); openKbd.setLayoutParams(p3);
-        pcBtnsRow.addView(openPc); pcBtnsRow.addView(openMouse); pcBtnsRow.addView(openKbd);
-        LinearLayout.LayoutParams oplp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); oplp.topMargin=Ui.dp(this,8); pcBtnsRow.setLayoutParams(oplp);
-        pcCard.addView(pcBtnsRow);
-        TextView pcHint2 = Ui.muted(this, "Tip: Mouse mode = full-screen touchpad + virtual mouse. Keyboard mode = full-screen virtual keyboard controls.");
+        Button openPc = Ui.blueBtn(this, "Open PC Screen (Full Screen)");
+        openPc.setOnClickListener(v -> openPcLink(pcLink));
+        LinearLayout.LayoutParams oplp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); oplp.topMargin=Ui.dp(this,8); openPc.setLayoutParams(oplp);
+        pcCard.addView(openPc);
+        TextView pcHint2 = Ui.muted(this, "Opens only the PC screen in full screen (no extra controls).");
         pcHint2.setPadding(0, Ui.dp(this,8),0,0); pcCard.addView(pcHint2);
         root.addView(pcCard);
 
@@ -127,7 +117,7 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         bindService(new Intent(this, LinkCtrlService.class), conn, BIND_AUTO_CREATE);
     }
 
-    private void openPcLink(EditText pcLink, String mode) {
+    private void openPcLink(EditText pcLink) {
         String u = pcLink.getText().toString().trim();
         if (u.isEmpty()) { Toast.makeText(this, "Paste the PC link from desktop app first", Toast.LENGTH_SHORT).show(); return; }
         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://" + u;
@@ -137,11 +127,9 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
             String token = uri.getQueryParameter("token");
             b.clearQuery();
             if (token != null) b.appendQueryParameter("token", token);
-            b.appendQueryParameter("mode", mode);
             String finalUrl = b.build().toString();
             android.content.Intent i = new android.content.Intent(this, PcControlWebActivity.class);
             i.putExtra("url", finalUrl);
-            i.putExtra("mode", mode);
             startActivity(i);
         } catch (Exception e) { Toast.makeText(this, "Cannot open link: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
     }
