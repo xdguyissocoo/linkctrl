@@ -82,21 +82,24 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 3. Extract it
 4. Run `run-linkctrl-mac.command`
 
-### How to share/control PC screen from phone (in-app)
+### How to view/control PC screen from phone (full screen, in-app)
 1. Start LINKCTRL Desktop on your PC (double-click the launcher).
-2. On the PC app, copy the **Phone control link** shown at the top (includes token).
+2. On the PC app, copy the **Phone screen link** shown at the top (includes random token).
 3. Make sure phone and PC are on the **same Wi-Fi/LAN**.
-4. On Android, open LINKCTRL → **Remote Session** → paste the PC link.
-5. Choose a mode:
-   - **Open Screen** = live PC screen view + tap/drag control (full-screen button available)
-   - **Mouse Mode** = turns your phone into a full-screen touchpad/virtual mouse (drag to move, tap to click, left/right/double/scroll)
-   - **Keyboard Mode** = full-screen virtual keyboard / quick keys (type and send text/keys to PC)
+4. On Android, open LINKCTRL → **Remote Session** → paste the PC link → **Open PC Screen (Full Screen)**.
+5. You see **only the PC screen** (immersive full screen, no buttons or extra keys). Tap/click and drag directly on the screen to control the PC.
+6. Press Back to leave the screen view.
 
-These modes open inside the LINKCTRL Android app (in-app WebView).
+### How to view/control Android phone from PC (reverse)
+1. On Android, open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission.
+2. Enable **LINKCTRL** in Android **Accessibility settings** (tap "Accessibility On/Off") so the PC can send taps, swipes and Back/Home/Recents keys.
+3. Tap **Copy Phone Link** (or read the link shown) and paste it into the **Android phone link** field in LINKCTRL Desktop on your PC.
+4. Click **Control Android Phone** on the PC: a live phone-screen window opens. Click/drag/tap on it to control your phone, use Back/Home/Recents buttons, send text, or click **Screen Only** for a full-screen phone view (Esc or double-click restores controls).
+5. On the phone, tap **Stop Phone Control / Revoke Token** (or the ongoing notification) to end immediately. Sessions also auto-expire after 10 minutes.
 
 ### PC Notes (all OS)
 - Use **Local Mode** (same Wi-Fi/LAN) for both devices.
-- Allow firewall prompts on first run (UDP `17830`, TCP `17831`, TCP `17832` for screen share).
+- Allow firewall prompts on first run (UDP `17830`, TCP `17831`, TCP `17832` for PC screen share, TCP `17833` for phone screen share).
 - If a stranger connects, use **Kick Stranger / Disconnect**.
 - macOS may require Accessibility + Screen Recording permissions for Java to control/view screen.
 - Some Linux Wayland sessions may limit screenshot/input automation (X11 works best).
@@ -113,6 +116,9 @@ These modes open inside the LINKCTRL Android app (in-app WebView).
 - **Device connected notifications** (system notification + in-app alerts)
 - **Kick Stranger / Disconnect** owner control
 - Local session/control channel (chat/text/tap/back/home) + file-offer metadata
+- **PC screen view/control** in immersive full screen (only the PC screen shown)
+- **Phone screen sharing server** (MediaProjection, random token, 10-minute expiry, owner stop/revoke)
+- **Accessibility input injector** (taps, swipes, Back/Home/Recents/Notifications/Quick Settings, focused-field text)
 
 ### Desktop companion (Windows/Linux/macOS)
 - Local network device discovery
@@ -120,8 +126,10 @@ These modes open inside the LINKCTRL Android app (in-app WebView).
 - Connection notifications
 - Chat / remote text channel
 - **Kick Stranger / Disconnect**
+- **PC screen share/control server** (Java Robot, token + LAN-only)
+- **Android phone screen viewer/controller** (live JPEG stream + click/drag/tap/swipe/keys/text)
 
-> Note: The desktop package is a Java cross-platform companion for local pairing/control. Full screen-mirroring desktop agent requires platform-specific capture/input modules.
+> Note: Both directions use local-network HTTP with random tokens and LAN-only checks, not internet-grade TLS/E2EE. OS permissions (screen capture / accessibility) are required.
 
 ---
 
@@ -154,7 +162,8 @@ jar cfm dist/LINKCTRL-Desktop.jar manifest.mf -C build/classes .
 
 ## Security Notes
 - Use Local Mode on trusted networks only (same Wi-Fi/LAN)
-- PC screen-control link is protected by a random token and the desktop server rejects non-local-network clients
+- Both screen-control links are protected by random tokens; both servers reject non-local-network clients
+- Phone screen sharing requires explicit owner screen-capture consent, optional paired-device IP lock, expiry after 10 minutes, and can be revoked instantly from the phone/notification or via Kick
 - Approve only devices/codes you recognize
 - Owner can kick/disconnect any active session immediately
 - Connection events generate notifications/logs

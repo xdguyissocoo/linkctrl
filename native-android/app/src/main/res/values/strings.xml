@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">LINKCTRL</string>
+    <string name="accessibility_desc">LINKCTRL local remote-control input. Used only when you explicitly start Phone Control; enables taps, swipes and system keys from your paired PC on the same Wi-Fi.</string>
 </resources>

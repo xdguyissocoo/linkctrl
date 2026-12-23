@@ -56,6 +56,8 @@ public class LinkCtrlDesktop {
     private final JCheckBox notifications = new JCheckBox("Connection notifications", true);
     private final JTextField nameField = new JTextField(System.getProperty("user.name", "PC"));
     private final JTextField msgField = new JTextField();
+    private final JTextField phoneLinkField = new JTextField();
+    private PhoneControlPanel phonePanel;
     private final JButton kickBtn = new JButton("Kick Stranger / Disconnect");
     private final JButton connectBtn = new JButton("Connect to Selected");
     private final JButton sendBtn = new JButton("Send Chat");
@@ -99,7 +101,7 @@ public class LinkCtrlDesktop {
     void buildUI() {
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter(){ public void windowClosing(WindowEvent e){ shutdown(); }});
-        frame.setSize(980, 700);
+        frame.setSize(980, 760);
         frame.setLocationRelativeTo(null);
 
         JPanel root = new JPanel(new BorderLayout(10,10));
@@ -159,7 +161,8 @@ public class LinkCtrlDesktop {
         center.add(left); center.add(right);
         root.add(center, BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new GridLayout(0,4,8,8)); bottom.setOpaque(false);
+        JPanel bottom = new JPanel(new BorderLayout(8,8)); bottom.setOpaque(false);
+        JPanel opts = new JPanel(new GridLayout(1,0,8,8)); opts.setOpaque(false);
         styleCheck(localOnly); styleCheck(requireApproval); styleCheck(notifications);
         nameField.setBackground(new Color(28,28,34)); nameField.setForeground(Color.WHITE); nameField.setCaretColor(Color.WHITE);
         JPanel nameP = new JPanel(new BorderLayout(4,4)); nameP.setOpaque(false);
@@ -169,7 +172,20 @@ public class LinkCtrlDesktop {
         copyLink.addActionListener(e -> copyScreenLink());
         JPanel nameRow = new JPanel(new BorderLayout(6,6)); nameRow.setOpaque(false);
         nameRow.add(nameP, BorderLayout.CENTER); nameRow.add(copyLink, BorderLayout.EAST);
-        bottom.add(localOnly); bottom.add(requireApproval); bottom.add(notifications); bottom.add(nameRow);
+        opts.add(localOnly); opts.add(requireApproval); opts.add(notifications); opts.add(nameRow);
+        bottom.add(opts, BorderLayout.NORTH);
+
+        JPanel phoneRow = new JPanel(new BorderLayout(6,6)); phoneRow.setOpaque(false);
+        JLabel pl = new JLabel("Android phone link:"); pl.setForeground(new Color(0x9A9AA5));
+        phoneLinkField.setBackground(new Color(28,28,34)); phoneLinkField.setForeground(Color.WHITE); phoneLinkField.setCaretColor(Color.WHITE);
+        phoneLinkField.setToolTipText("Paste the link shown in LINKCTRL Android → Remote Session → Start Phone Screen Sharing");
+        JButton openPhone = new JButton("Control Android Phone");
+        stylePrimary(openPhone);
+        openPhone.addActionListener(e -> openPhoneControl());
+        phoneRow.add(pl, BorderLayout.WEST);
+        phoneRow.add(phoneLinkField, BorderLayout.CENTER);
+        phoneRow.add(openPhone, BorderLayout.EAST);
+        bottom.add(phoneRow, BorderLayout.SOUTH);
         root.add(bottom, BorderLayout.SOUTH);
 
         frame.setContentPane(root);
@@ -208,6 +224,38 @@ public class LinkCtrlDesktop {
             JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen this on your phone (same Wi-Fi). It will show only the PC screen.");
         } catch (Exception e) {
             alert("Could not copy link: " + e.getMessage());
+        }
+    }
+
+    void openPhoneControl() {
+        String raw = phoneLinkField.getText().trim();
+        if (raw.isEmpty()) {
+            alert("On your Android phone: open LINKCTRL → Remote Session → 'Start Phone Screen Sharing', then paste the link shown (or tap Copy Phone Link).\n\nThen click 'Control Android Phone' here.");
+            return;
+        }
+        try {
+            if (!raw.startsWith("http://") && !raw.startsWith("https://")) raw = "http://" + raw;
+            URI u = new URI(raw);
+            String host = u.getHost();
+            if (host == null || (localOnly.isSelected() && !isPrivateLanIp(host) && !"127.0.0.1".equals(host))) {
+                alert("Local mode only: enter your phone's local Wi-Fi IP (e.g. http://192.168.1.25:17833/?token=...).");
+                return;
+            }
+            String token = null;
+            for (String part : (u.getRawQuery() == null ? "" : u.getRawQuery()).split("&")) {
+                int i = part.indexOf('=');
+                if (i > 0 && "token".equals(URLDecoder.decode(part.substring(0, i), "UTF-8"))) {
+                    token = URLDecoder.decode(part.substring(i + 1), "UTF-8");
+                }
+            }
+            if (token == null || token.isEmpty()) { alert("Missing token in phone link. Copy the full link from the Android app."); return; }
+            if (phonePanel != null) phonePanel.close();
+            phonePanel = new PhoneControlPanel(raw, token, frame);
+            log("Started phone screen control: " + host + " (same Wi-Fi, token required)");
+            notifyUser("Phone control started", "Viewing/controlling Android phone at " + host);
+        } catch (Exception e) {
+            alert("Could not open phone control: " + e.getMessage());
+            log("Phone control error: " + e.getMessage());
         }
     }
 
@@ -462,6 +510,7 @@ public class LinkCtrlDesktop {
         try { sendRaw(M_DISCONNECT+"|"+esc("Desktop app closed")); } catch (Exception ignored) {}
         disconnectInternal("App closed");
         try { if (screenServer!=null) screenServer.stop(); } catch (Exception ignored) {}
+        try { if (phonePanel!=null) phonePanel.close(); } catch (Exception ignored) {}
         try { if (udpSocket!=null) udpSocket.close(); } catch (Exception ignored) {}
         try { if (serverSocket!=null) serverSocket.close(); } catch (Exception ignored) {}
         frame.dispose();

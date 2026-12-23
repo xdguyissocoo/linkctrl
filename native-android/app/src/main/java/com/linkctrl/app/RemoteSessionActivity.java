@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -20,9 +21,10 @@ import android.widget.Toast;
 public class RemoteSessionActivity extends Activity implements LinkCtrlService.Listener {
     private LinkCtrlService svc;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private TextView status, logView;
+    private TextView status, logView, phoneStatus, phoneLinkView;
     private EditText input;
     private View touchPad;
+    private static final int REQ_PROJECTION = 4401;
     private final StringBuilder logBuf = new StringBuilder();
     private final ServiceConnection conn = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) { svc = ((LinkCtrlService.LocalBinder) binder).get(); svc.setListener(RemoteSessionActivity.this); refresh(); }
@@ -87,6 +89,56 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         pcHint2.setPadding(0, Ui.dp(this,8),0,0); pcCard.addView(pcHint2);
         root.addView(pcCard);
 
+        LinearLayout phoneCard = Ui.card(this);
+        phoneCard.addView(Ui.label(this, "Let PC Control This Phone (reverse)"));
+        phoneStatus = Ui.muted(this, "Stopped. Start to share your phone screen with a PC on the same Wi-Fi.");
+        phoneStatus.setPadding(0, Ui.dp(this,6),0,Ui.dp(this,8));
+        phoneCard.addView(phoneStatus);
+        phoneLinkView = Ui.muted(this, "");
+        phoneLinkView.setTextColor(Ui.BLUE);
+        phoneLinkView.setTextIsSelectable(true);
+        phoneCard.addView(phoneLinkView);
+        Button startPhone = Ui.primaryBtn(this, "Start Phone Screen Sharing");
+        LinearLayout.LayoutParams splp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        splp.topMargin = Ui.dp(this,10); startPhone.setLayoutParams(splp);
+        startPhone.setOnClickListener(v -> startPhoneControl());
+        phoneCard.addView(startPhone);
+        LinearLayout phoneBtns = Ui.row(this);
+        Button axBtn = Ui.ghostBtn(this, "Accessibility On/Off");
+        Button copyPhone = Ui.ghostBtn(this, "Copy Phone Link");
+        LinearLayout.LayoutParams pb1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        LinearLayout.LayoutParams pb2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1); pb2.leftMargin = Ui.dp(this,8);
+        axBtn.setLayoutParams(pb1); copyPhone.setLayoutParams(pb2);
+        axBtn.setOnClickListener(v -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            catch (Exception e) { Toast.makeText(this, "Cannot open settings", Toast.LENGTH_SHORT).show(); }
+        });
+        copyPhone.setOnClickListener(v -> {
+            String link = PhoneScreenServerService.getLink();
+            if (link.isEmpty()) { Toast.makeText(this, "Start phone screen sharing first", Toast.LENGTH_SHORT).show(); return; }
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("LINKCTRL Phone Link", link));
+                Toast.makeText(this, "Phone link copied. Paste it into LINKCTRL Desktop on your PC.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) { Toast.makeText(this, "Copy failed", Toast.LENGTH_SHORT).show(); }
+        });
+        phoneBtns.addView(axBtn); phoneBtns.addView(copyPhone);
+        LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pblp.topMargin = Ui.dp(this,8); phoneBtns.setLayoutParams(pblp);
+        phoneCard.addView(phoneBtns);
+        Button stopPhone = Ui.dangerBtn(this, "Stop Phone Control / Revoke Token");
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = Ui.dp(this,8); stopPhone.setLayoutParams(stlp);
+        stopPhone.setOnClickListener(v -> {
+            PhoneScreenServerService.stopControl();
+            refreshPhoneControl();
+            Toast.makeText(this, "Phone control stopped. Token revoked.", Toast.LENGTH_SHORT).show();
+        });
+        phoneCard.addView(stopPhone);
+        TextView phoneHint = Ui.muted(this, "Owner approval required: you must grant screen capture. Enable LINKCTRL Accessibility for taps/swipes/keys. Auto-stops after 10 minutes. Same Wi-Fi + token only.");
+        phoneHint.setPadding(0, Ui.dp(this,8),0,0); phoneCard.addView(phoneHint);
+        root.addView(phoneCard);
+
         LinearLayout msgCard = Ui.card(this);
         msgCard.addView(Ui.label(this, "Send Text / Command"));
         input = new EditText(this); input.setHint("Type message or remote text...");
@@ -134,6 +186,55 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         } catch (Exception e) { Toast.makeText(this, "Cannot open link: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
     }
 
+    private void startPhoneControl() {
+        try {
+            android.media.projection.MediaProjectionManager mpm =
+                    (android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJECTION);
+        } catch (Exception e) {
+            Toast.makeText(this, "Cannot request screen capture: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_PROJECTION) {
+            if (res == RESULT_OK && data != null) {
+                Intent i = new Intent(this, PhoneScreenServerService.class);
+                i.putExtra("resultCode", res);
+                i.putExtra("data", data);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                else startService(i);
+                h.postDelayed(this::refreshPhoneControl, 800);
+                Toast.makeText(this, "Phone control starting. Check the link above.", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "Screen capture permission denied", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void refreshPhoneControl() {
+        if (phoneStatus == null || phoneLinkView == null) return;
+        if (PhoneScreenServerService.isRunning()) {
+            String link = PhoneScreenServerService.getLink();
+            phoneLinkView.setText(link);
+            phoneStatus.setText("ACTIVE • " + link + "\nExpires in " + (PhoneScreenServerService.getRemainingMs() / 60000) + " min"
+                    + (PhoneAccessibilityService.isEnabled(this) ? " • Touch control ON" : " • Enable Accessibility for touch/key control")
+                    + (PhoneScreenServerService.getLastClientIp().isEmpty() ? "" : " • Last client: " + PhoneScreenServerService.getLastClientIp()));
+            phoneStatus.setTextColor(Ui.GREEN);
+        } else {
+            phoneLinkView.setText("");
+            phoneStatus.setText("Stopped. Start to share your phone screen with a PC on the same Wi-Fi."
+                    + (PhoneScreenServerService.getLastError().isEmpty() ? "" : " (" + PhoneScreenServerService.getLastError() + ")"));
+            phoneStatus.setTextColor(Ui.MUTED);
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshPhoneControl();
+    }
+
     private void sendText() {
         String t = input.getText().toString().trim();
         if (t.isEmpty() || svc == null || !svc.isConnected()) return;
@@ -151,6 +252,7 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         } else {
             status.setText("Not connected");
         }
+        refreshPhoneControl();
     }
     private void addLog(String s) {
         logBuf.insert(0, s + "\n");

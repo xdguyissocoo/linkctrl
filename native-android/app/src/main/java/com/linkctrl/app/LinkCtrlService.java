@@ -45,6 +45,7 @@ public class LinkCtrlService extends Service {
     public class LocalBinder extends Binder { public LinkCtrlService get() { return LinkCtrlService.this; } }
     private final LocalBinder binder = new LocalBinder();
 
+    public static volatile LinkCtrlService instance;
     private final ExecutorService exec = Executors.newCachedThreadPool();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, DeviceInfo> discovered = new LinkedHashMap<>();
@@ -65,6 +66,7 @@ public class LinkCtrlService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        instance = this;
         prefs = new Prefs(this);
         deviceId = getSharedPreferences("linkctrl", MODE_PRIVATE).getString("device_id", null);
         if (deviceId == null) {
@@ -442,6 +444,7 @@ public class LinkCtrlService extends Service {
         sendRaw(Protocol.M_KICK + "|" + Protocol.esc(r));
         log("Kicked connected device: " + r);
         notifyEvent("Device kicked", "You kicked " + (connectedDevice != null ? connectedDevice.name : "the device"));
+        PhoneScreenServerService.stopControl();
         disconnect(r);
     }
 
