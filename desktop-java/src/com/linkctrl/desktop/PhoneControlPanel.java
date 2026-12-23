@@ -20,15 +20,16 @@ public class PhoneControlPanel {
     private final String base;
     private final String token;
     private final JFrame frame = new JFrame("LINKCTRL - Phone Screen Control");
-    private final JLabel screenLabel = new JLabel("", SwingConstants.CENTER);
+    private final ScreenPanel screenPanel = new ScreenPanel();
     private final JLabel status = new JLabel("Connecting...");
     private final JTextField textField = new JTextField();
     private final JToolBar bar = new JToolBar();
     private final JPanel south = new JPanel(new BorderLayout(6, 6));
     private final ExecutorService exec = Executors.newCachedThreadPool();
+    // Strict ordering for touch/key events (down -> move -> up)
+    private final ExecutorService inputExec = Executors.newSingleThreadExecutor();
     private volatile boolean running = true;
     private volatile BufferedImage current;
-    private volatile int drawW = 0, drawH = 0, offX = 0, offY = 0;
     private volatile long lastMove = 0, lastHover = 0;
     private volatile double curX = 0.5, curY = 0.5;
     private boolean screenOnly = false;
@@ -48,13 +49,12 @@ public class PhoneControlPanel {
         if (parent != null) frame.setLocationRelativeTo(parent);
         frame.getContentPane().setBackground(Color.BLACK);
 
-        screenLabel.setBackground(Color.BLACK);
-        screenLabel.setOpaque(true);
-        screenLabel.setFocusable(true);
+        screenPanel.setBackground(Color.BLACK);
+        screenPanel.setFocusable(true);
 
         makeBar();
         frame.add(bar, BorderLayout.NORTH);
-        frame.add(screenLabel, BorderLayout.CENTER);
+        frame.add(screenPanel, BorderLayout.CENTER);
         makeSouth();
         frame.add(south, BorderLayout.SOUTH);
 
@@ -64,8 +64,35 @@ public class PhoneControlPanel {
             @Override public void windowClosing(WindowEvent e) { close(); }
         });
         frame.setVisible(true);
-        screenLabel.requestFocusInWindow();
+        screenPanel.requestFocusInWindow();
         exec.execute(this::pollLoop);
+    }
+
+    /** Paints the phone frame with exact letterbox math; mouse normalization uses the same values. */
+    private class ScreenPanel extends JPanel {
+        private int drawW, drawH, offX, offY;
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            BufferedImage img = current;
+            int w = getWidth(), h = getHeight();
+            if (img == null || w < 10 || h < 10) return;
+            double scale = Math.min(w / (double) img.getWidth(), h / (double) img.getHeight());
+            drawW = Math.max(1, (int) Math.round(img.getWidth() * scale));
+            drawH = Math.max(1, (int) Math.round(img.getHeight() * scale));
+            offX = (w - drawW) / 2;
+            offY = (h - drawH) / 2;
+            g.drawImage(img, offX, offY, drawW, drawH, null);
+        }
+
+        double[] norm(MouseEvent e) {
+            BufferedImage img = current;
+            if (img == null || drawW <= 0 || drawH <= 0) return null;
+            double x = (e.getX() - offX) / (double) drawW;
+            double y = (e.getY() - offY) / (double) drawH;
+            if (x < 0 || y < 0 || x > 1 || y > 1) return null;
+            return new double[]{x, y};
+        }
     }
 
     private void style(AbstractButton b, Color bg) {
@@ -87,7 +114,7 @@ public class PhoneControlPanel {
             final String action = (String) keys[i + 1];
             JButton b = new JButton((String) keys[i]);
             style(b, new Color(0x1C1C22));
-            b.addActionListener(e -> { post("type=key&key=" + action); screenLabel.requestFocusInWindow(); });
+            b.addActionListener(e -> { postControl("type=key&key=" + action); screenPanel.requestFocusInWindow(); });
             bar.add(b);
         }
         JButton full = new JButton("Screen Only");
@@ -132,7 +159,7 @@ public class PhoneControlPanel {
     private void addKey(JPanel p, String label, final int code) {
         JButton b = new JButton(label);
         style(b, new Color(0x6A0DAD));
-        b.addActionListener(e -> { post("type=keycode&code=" + code); screenLabel.requestFocusInWindow(); });
+        b.addActionListener(e -> { postControl("type=keycode&code=" + code); screenPanel.requestFocusInWindow(); });
         p.add(b);
     }
 
@@ -151,62 +178,72 @@ public class PhoneControlPanel {
             frame.setSize(460, 880);
         }
         frame.setVisible(true);
-        screenLabel.requestFocusInWindow();
+        screenPanel.requestFocusInWindow();
     }
 
     private void installMouse() {
         MouseAdapter ma = new MouseAdapter() {
             private boolean down = false;
 
+            private String coords(double[] p) {
+                return String.format(java.util.Locale.US, "x=%.5f&y=%.5f&t=%d", curX, curY, System.currentTimeMillis());
+            }
+
             @Override public void mouseMoved(MouseEvent e) {
-                double[] p = norm(e);
-                if (p == null) return;
+                double[] p = screenPanel.norm(e);
+                if (p == null || down) return;
                 curX = p[0]; curY = p[1];
                 long n = System.currentTimeMillis();
-                if (n - lastHover < 60) return;
+                if (n - lastHover < 90) return;
                 lastHover = n;
-                post(String.format(java.util.Locale.US, "type=hover&x=%.5f&y=%.5f", curX, curY));
+                postHover("type=hover&" + coords(p));
             }
             @Override public void mousePressed(MouseEvent e) {
-                double[] p = norm(e);
+                double[] p = screenPanel.norm(e);
                 if (p == null) return;
                 curX = p[0]; curY = p[1];
-                if (e.getButton() == MouseEvent.BUTTON3) { post("type=key&key=back"); return; }
-                if (e.getButton() == MouseEvent.BUTTON2) { post("type=key&key=home"); return; }
+                if (e.getButton() == MouseEvent.BUTTON3) { postControl("type=key&key=back"); return; }
+                if (e.getButton() == MouseEvent.BUTTON2) { postControl("type=key&key=home"); return; }
+                if (e.getButton() != MouseEvent.BUTTON1) return;
                 down = true;
-                post(String.format(java.util.Locale.US, "type=down&x=%.5f&y=%.5f", curX, curY));
+                postControl("type=down&" + coords(p));
             }
             @Override public void mouseDragged(MouseEvent e) {
                 if (!down) return;
-                double[] p = norm(e);
+                double[] p = screenPanel.norm(e);
                 if (p == null) return;
                 curX = p[0]; curY = p[1];
                 long n = System.currentTimeMillis();
-                if (n - lastMove < 35) return;
+                if (n - lastMove < 30) return;
                 lastMove = n;
-                post(String.format(java.util.Locale.US, "type=move&x=%.5f&y=%.5f", curX, curY));
+                postControl("type=move&" + coords(p));
             }
             @Override public void mouseReleased(MouseEvent e) {
                 if (!down) return;
                 down = false;
-                double[] p = norm(e);
+                double[] p = screenPanel.norm(e);
                 if (p != null) { curX = p[0]; curY = p[1]; }
-                post(String.format(java.util.Locale.US, "type=up&x=%.5f&y=%.5f", curX, curY));
+                postControl("type=up&" + coords(p));
+            }
+            @Override public void mouseExited(MouseEvent e) {
+                if (!down) return;
+                down = false;
+                postControl("type=up&" + coords(null));
             }
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2) {
-                    post(String.format(java.util.Locale.US, "type=dbltap&x=%.5f&y=%.5f", curX, curY));
+                    postControl(String.format(java.util.Locale.US, "type=dbltap&x=%.5f&y=%.5f", curX, curY));
                 }
             }
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
-                // Wheel down = scroll down the phone page = finger swipe up (y decreases)
-                double dy = e.getWheelRotation() > 0 ? -0.28 : 0.28;
-                post(String.format(java.util.Locale.US, "type=scroll&x=%.5f&y=%.5f&dy=%.3f", curX, curY, dy));
+                // Wheel down = scroll down = finger swipe up (negative normalized dy)
+                double dy = e.getWheelRotation() > 0 ? -0.20 : 0.20;
+                postControl(String.format(java.util.Locale.US, "type=scroll&dy=%.3f", dy));
             }
         };
-        screenLabel.addMouseListener(ma);
-        screenLabel.addMouseMotionListener(ma);
-        screenLabel.addMouseWheelListener(ma);
+        screenPanel.addMouseListener(ma);
+        screenPanel.addMouseMotionListener(ma);
+        screenPanel.addMouseWheelListener(ma);
         frame.getRootPane().registerKeyboardAction(e -> {
             if (screenOnly) setScreenOnly(false);
         }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
@@ -217,7 +254,7 @@ public class PhoneControlPanel {
             @Override public void keyTyped(KeyEvent e) {
                 if (e.getSource() == textField || Character.isISOControl(e.getKeyChar())) return;
                 String s = String.valueOf(e.getKeyChar());
-                try { post("type=text&text=" + URLEncoder.encode(s, "UTF-8")); } catch (Exception ignored) {}
+                try { postControl("type=text&text=" + URLEncoder.encode(s, "UTF-8")); } catch (Exception ignored) {}
             }
             @Override public void keyPressed(KeyEvent e) {
                 if (e.getSource() == textField) return;
@@ -234,37 +271,28 @@ public class PhoneControlPanel {
                     case KeyEvent.VK_DELETE: code = 112; break;
                     case KeyEvent.VK_HOME: code = 122; break;
                     case KeyEvent.VK_END: code = 123; break;
-                    case KeyEvent.VK_ESCAPE: post("type=key&key=back"); return;
+                    case KeyEvent.VK_ESCAPE: postControl("type=key&key=back"); return;
                     default: break;
                 }
-                if (code > 0) { e.consume(); post("type=keycode&code=" + code); }
+                if (code > 0) { e.consume(); postControl("type=keycode&code=" + code); }
             }
         });
-    }
-
-    private double[] norm(MouseEvent e) {
-        BufferedImage img = current;
-        if (img == null || drawW <= 0 || drawH <= 0) return null;
-        double x = (e.getX() - offX) / (double) drawW;
-        double y = (e.getY() - offY) / (double) drawH;
-        if (x < 0 || y < 0 || x > 1 || y > 1) return null;
-        return new double[]{x, y};
     }
 
     private void sendText() {
         String t = textField.getText();
         if (t.isEmpty()) return;
         textField.setText("");
-        try { post("type=text&text=" + URLEncoder.encode(t, "UTF-8")); } catch (Exception ignored) {}
-        screenLabel.requestFocusInWindow();
+        try { postControl("type=text&text=" + URLEncoder.encode(t, "UTF-8")); } catch (Exception ignored) {}
+        screenPanel.requestFocusInWindow();
     }
 
     private void pollLoop() {
         while (running) {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(base + "/shot.jpg?token=" + URLEncoder.encode(token, "UTF-8")).openConnection();
-                c.setConnectTimeout(2500);
-                c.setReadTimeout(2500);
+                c.setConnectTimeout(2000);
+                c.setReadTimeout(2000);
                 c.setRequestProperty("Cache-Control", "no-cache");
                 int code = c.getResponseCode();
                 if (code == 200) {
@@ -272,7 +300,12 @@ public class PhoneControlPanel {
                     c.disconnect();
                     if (img != null) {
                         current = img;
-                        SwingUtilities.invokeLater(() -> repaintFrame(img));
+                        SwingUtilities.invokeLater(() -> {
+                            screenPanel.repaint();
+                            status.setText("Whole phone screen • " + img.getWidth() + "x" + img.getHeight()
+                                    + " • Mouse: click/drag/scroll/right-click=Back • Keyboard: type directly"
+                                    + (screenOnly ? " • Esc for controls" : ""));
+                        });
                     }
                 } else {
                     c.disconnect();
@@ -282,49 +315,36 @@ public class PhoneControlPanel {
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> status.setText("Waiting for phone... (" + e.getMessage() + ")"));
             }
-            try { Thread.sleep(300); } catch (InterruptedException ignored) {}
+            try { Thread.sleep(90); } catch (InterruptedException ignored) {}
         }
     }
 
-    private void repaintFrame(BufferedImage img) {
-        int w = screenLabel.getWidth();
-        int h = screenLabel.getHeight();
-        if (w < 10 || h < 10) return;
-        double scale = Math.min(w / (double) img.getWidth(), h / (double) img.getHeight());
-        drawW = Math.max(1, (int) (img.getWidth() * scale));
-        drawH = Math.max(1, (int) (img.getHeight() * scale));
-        offX = (w - drawW) / 2;
-        offY = (h - drawH) / 2;
-        BufferedImage scaled = new BufferedImage(drawW, drawH, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = scaled.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.drawImage(img, 0, 0, drawW, drawH, null);
-        g.dispose();
-        screenLabel.setIcon(new ImageIcon(scaled));
-        status.setText("Whole phone screen • " + img.getWidth() + "x" + img.getHeight()
-                + " • Mouse: click/drag/scroll/right-click=Back • Keyboard: type directly"
-                + (screenOnly ? " • Esc for controls" : ""));
+    private void postControl(String query) {
+        inputExec.execute(() -> send(query));
     }
 
-    private void post(String query) {
-        exec.execute(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(base + "/event?token=" + URLEncoder.encode(token, "UTF-8")).openConnection();
-                c.setRequestMethod("POST");
-                c.setDoOutput(true);
-                c.setConnectTimeout(2500);
-                c.setReadTimeout(2500);
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-                c.getOutputStream().write(query.getBytes(StandardCharsets.UTF_8));
-                c.getResponseCode();
-                c.disconnect();
-            } catch (Exception ignored) {}
-        });
+    private void postHover(String query) {
+        exec.execute(() -> send(query));
+    }
+
+    private void send(String query) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(base + "/event?token=" + URLEncoder.encode(token, "UTF-8")).openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(2000);
+            c.setReadTimeout(2000);
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            c.getOutputStream().write(query.getBytes(StandardCharsets.UTF_8));
+            c.getResponseCode();
+            c.disconnect();
+        } catch (Exception ignored) {}
     }
 
     public void close() {
         running = false;
         exec.shutdownNow();
+        inputExec.shutdownNow();
         frame.dispose();
     }
 }

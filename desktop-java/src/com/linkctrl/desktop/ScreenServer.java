@@ -23,6 +23,8 @@ public class ScreenServer {
     private final Robot robot;
     private final Rectangle screenRect;
     private volatile String lastError = "";
+    // Ordered input processing: prevents out-of-order mouse move/press/release
+    private final java.util.concurrent.ExecutorService eventExec = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     public ScreenServer(int port, String token) throws Exception {
         this.port = port;
@@ -42,7 +44,10 @@ public class ScreenServer {
         server.start();
     }
 
-    public void stop() { if (server != null) server.stop(0); }
+    public void stop() {
+        if (server != null) server.stop(0);
+        eventExec.shutdownNow();
+    }
     public int getPort() { return port; }
     public String getToken() { return token; }
 
@@ -135,9 +140,14 @@ public class ScreenServer {
         public void handle(HttpExchange ex) throws IOException {
             if (!allowedRemote(ex)) { sendText(ex, 403, "Forbidden: local network only"); return; }
             if (!auth(ex)) { sendText(ex, 401, "unauthorized"); return; }
-            try {
-                String body = readAll(ex.getRequestBody());
-                Map<String,String> p = parseQuery(body);
+            final Map<String,String> p = parseQuery(readAll(ex.getRequestBody()));
+            eventExec.execute(() -> {
+                try { dispatch(p); } catch (Throwable ignored) {}
+            });
+            sendText(ex, 200, "ok");
+        }
+
+        private void dispatch(Map<String,String> p) {
                 String type = p.get("type");
                 if (type == null) type = "";
                 switch (type) {
@@ -169,7 +179,12 @@ public class ScreenServer {
                         Point pt = mapPoint(p);
                         int mask = buttonMask(p.get("btn"));
                         robot.mouseMove(pt.x, pt.y);
-                        for(int i=0;i<2;i++){ robot.mousePress(mask); robot.mouseRelease(mask); }
+                        for (int i = 0; i < 2; i++) {
+                            robot.mousePress(mask);
+                            robot.delay(25);
+                            robot.mouseRelease(mask);
+                            if (i == 0) robot.delay(70);
+                        }
                         break;
                     }
                     case "scroll": {
@@ -188,10 +203,6 @@ public class ScreenServer {
                         break;
                     }
                 }
-                sendText(ex, 200, "ok");
-            } catch (Throwable t) {
-                sendText(ex, 500, "err:" + t);
-            }
         }
     }
 
@@ -254,17 +265,17 @@ public class ScreenServer {
 
     private void typeChar(char c) {
         try {
-            boolean upper = Character.isUpperCase(c);
             int keyCode = getKeyCode(c);
             if (keyCode == -1) {
                 // fallback: clipboard paste for unsupported chars
                 pasteChar(c);
                 return;
             }
-            if (upper) robot.keyPress(java.awt.event.KeyEvent.VK_SHIFT);
+            boolean shift = Character.isUpperCase(c) || isShiftedSymbol(c);
+            if (shift) robot.keyPress(java.awt.event.KeyEvent.VK_SHIFT);
             robot.keyPress(keyCode);
             robot.keyRelease(keyCode);
-            if (upper) robot.keyRelease(java.awt.event.KeyEvent.VK_SHIFT);
+            if (shift) robot.keyRelease(java.awt.event.KeyEvent.VK_SHIFT);
         } catch (Exception e) {
             // ignore
         }
@@ -294,7 +305,7 @@ public class ScreenServer {
             case '-': return java.awt.event.KeyEvent.VK_MINUS;
             case '=': return java.awt.event.KeyEvent.VK_EQUALS;
             case ';': return java.awt.event.KeyEvent.VK_SEMICOLON;
-            case ':': return java.awt.event.KeyEvent.VK_SEMICOLON; // shift handled by upper? no
+            case ':': return java.awt.event.KeyEvent.VK_SEMICOLON;
             case '\'': return java.awt.event.KeyEvent.VK_QUOTE;
             case '/': return java.awt.event.KeyEvent.VK_SLASH;
             case '\\': return java.awt.event.KeyEvent.VK_BACK_SLASH;
@@ -308,6 +319,10 @@ public class ScreenServer {
                 return shiftedSymbol(c);
         }
         return -1;
+    }
+
+    private static boolean isShiftedSymbol(char c) {
+        return "!@#$%^&*()_+{}|\":<>?~".indexOf(c) >= 0;
     }
 
     private int shiftedSymbol(char c) {
@@ -373,22 +388,39 @@ public class ScreenServer {
             "<img id='screen' src='' alt=''/>" +
             "<div id='err'></div>" +
             "<script>" +
-            "let token=''; let running=true; let timer=null; let img=document.getElementById('screen'); let err=document.getElementById('err'); let lastSend=0;" +
-            "function getParam(name){try{const u=new URL(window.location.href);return u.searchParams.get(name)||'';}catch(e){return ''}}" +
+            "let token=''; let timer=null; let busy=false; let chain=Promise.resolve(); let down=false; let twoFinger=false; let lastTouchY=0; let lastSend=0;" +
+            "const img=document.getElementById('screen'); const err=document.getElementById('err');" +
+            "function getParam(n){try{return new URL(location.href).searchParams.get(n)||'';}catch(e){return ''}}" +
             "token=getParam('token');" +
-            "function connect(){ if(!token) return; if(timer) clearInterval(timer); timer=setInterval(loadFrame, 700); loadFrame(); }" +
-            "function loadFrame(){ if(!running||!token) return; img.src='/shot.jpg?token='+encodeURIComponent(token)+'&t='+Date.now(); }" +
-            "img.addEventListener('error',()=>{ if(token){ err.style.display='block'; err.textContent=''; } });" +
-            "img.addEventListener('load',()=>{ err.style.display='none'; });" +
-            "function posFromEvent(e, el){ const r=el.getBoundingClientRect(); const t=(e.touches&&e.touches[0])?e.touches[0]:(e.changedTouches&&e.changedTouches[0])?e.changedTouches[0]:e; const x=Math.max(0,Math.min(r.width,t.clientX-r.left)); const y=Math.max(0,Math.min(r.height,t.clientY-r.top)); return {x:x,y:y,w:r.width,h:r.height}; }" +
-            "async function sendEvent(params){ if(!token) return; params.token=token; const body=new URLSearchParams(params).toString(); try{ await fetch('/event?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}); }catch(e){} }" +
-            "img.addEventListener('click',(e)=>{ const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); });" +
-            "img.addEventListener('dblclick',(e)=>{ const p=posFromEvent(e,img); sendEvent({type:'dblclick',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); e.preventDefault(); });" +
-            "img.addEventListener('contextmenu',(e)=>{ e.preventDefault(); const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'right'}); });" +
-            "let dragging=false;" +
-            "img.addEventListener('touchstart',(e)=>{ dragging=true; const p=posFromEvent(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});" +
-            "img.addEventListener('touchmove',(e)=>{ if(!dragging) return; e.preventDefault(); const now=Date.now(); if(now-lastSend<80) return; lastSend=now; const p=posFromEvent(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});" +
-            "img.addEventListener('touchend',(e)=>{ dragging=false; const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});" +
+            "function connect(){ if(!token) return; if(timer) clearInterval(timer); timer=setInterval(loadFrame,150); loadFrame(); }" +
+            "function loadFrame(){ if(!token||busy) return; busy=true; const pre=new Image();" +
+            " pre.onload=()=>{ img.src=pre.src; busy=false; err.style.display='none'; };" +
+            " pre.onerror=()=>{ busy=false; };" +
+            " pre.src='/shot.jpg?token='+encodeURIComponent(token)+'&t='+Date.now(); }" +
+            "// object-fit:contain letterboxes the image, so map to the real content box, not the viewport" +
+            "function contentRect(el){ const r=el.getBoundingClientRect(); const nw=el.naturalWidth||r.width, nh=el.naturalHeight||r.height;" +
+            " const s=Math.min(r.width/nw,r.height/nh); const w=nw*s, h=nh*s;" +
+            " return {left:r.left+(r.width-w)/2, top:r.top+(r.height-h)/2, w:w, h:h}; }" +
+            "function pos(e,el){ const c=contentRect(el); const t=(e.touches&&e.touches[0])?e.touches[0]:(e.changedTouches&&e.changedTouches[0])?e.changedTouches[0]:e;" +
+            " return {x:Math.max(0,Math.min(c.w,t.clientX-c.left)), y:Math.max(0,Math.min(c.h,t.clientY-c.top)), w:c.w, h:c.h}; }" +
+            "function sendEvent(p){ if(!token) return; p.token=token; const body=new URLSearchParams(p).toString();" +
+            " chain=chain.then(()=>fetch('/event?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body})).catch(()=>{}); }" +
+            "function btnOf(e){ return e.button===2?'right':e.button===1?'middle':'left'; }" +
+            "img.addEventListener('touchstart',(e)=>{ e.preventDefault(); if(e.touches.length>=2){ twoFinger=true; down=false; lastTouchY=(e.touches[0].clientY+e.touches[1].clientY)/2; return; }" +
+            " twoFinger=false; down=true; const p=pos(e,img); sendEvent({type:'down',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});" +
+            "img.addEventListener('touchmove',(e)=>{ e.preventDefault(); const now=Date.now();" +
+            " if(e.touches.length>=2){ const y=(e.touches[0].clientY+e.touches[1].clientY)/2; const d=lastTouchY-y; lastTouchY=y;" +
+            "  if(Math.abs(d)>2&&now-lastSend>40){ lastSend=now; sendEvent({type:'scroll',dy:Math.round(d*1.3)}); } return; }" +
+            " if(!down||now-lastSend<35) return; lastSend=now; const p=pos(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});" +
+            "img.addEventListener('touchend',(e)=>{ e.preventDefault(); if(twoFinger){ if(e.touches.length===0) twoFinger=false; return; }" +
+            " if(!down) return; down=false; const p=pos(e,img); sendEvent({type:'up',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});" +
+            "img.addEventListener('touchcancel',()=>{ if(down){ down=false; sendEvent({type:'up',x:0,y:0,w:1,h:1,btn:'left'}); } twoFinger=false; },{passive:false});" +
+            "img.addEventListener('mousedown',(e)=>{ const p=pos(e,img); sendEvent({type:'down',x:p.x,y:p.y,w:p.w,h:p.h,btn:btnOf(e)}); });" +
+            "window.addEventListener('mousemove',(e)=>{ const p=pos(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h,btn:btnOf(e)}); });" +
+            "window.addEventListener('mouseup',(e)=>{ const p=pos(e,img); sendEvent({type:'up',x:p.x,y:p.y,w:p.w,h:p.h,btn:btnOf(e)}); });" +
+            "img.addEventListener('dblclick',(e)=>{ e.preventDefault(); const p=pos(e,img); sendEvent({type:'dblclick',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); });" +
+            "img.addEventListener('wheel',(e)=>{ e.preventDefault(); sendEvent({type:'scroll',dy:-Math.sign(e.deltaY)*3}); },{passive:false});" +
+            "img.addEventListener('contextmenu',(e)=>e.preventDefault());" +
             "connect();" +
             "</script></body></html>";
     }

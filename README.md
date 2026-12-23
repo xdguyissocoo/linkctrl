@@ -173,8 +173,8 @@ To minimize detection, use **`LINKCTRL-Android.apk`** (recommended): it is relea
 Verify the APK you downloaded matches its SHA-256:
 
 ```
-27dbbad9013cc0937e07188ed1828f9735edf7b1fbea267bf3e38f742929e9d1  LINKCTRL-Android.apk
-c290bc4834bcc80aa96b42239285ce0238d6105ae8cab6ab3581a997724bf878  LINKCTRL-Android-Full.apk
+6168d17a28fa4cb8538c39c0c3ca6308c51c3a5cb9dcf3314937aaa2776e5c84  LINKCTRL-Android.apk
+6a9e474077fad2c4cb6c8da0e59006cda22b20bd2c82d4ec5d92c2e138505da2  LINKCTRL-Android-Full.apk
 ```
 
 Install steps when Play Protect blocks the install:

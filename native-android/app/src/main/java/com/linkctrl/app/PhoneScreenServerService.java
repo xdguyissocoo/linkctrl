@@ -58,6 +58,7 @@ public class PhoneScreenServerService extends Service {
     private final Object pathLock = new Object();
     private final List<Float> dragX = new ArrayList<>();
     private final List<Float> dragY = new ArrayList<>();
+    private final List<Long> dragT = new ArrayList<>();
 
     private volatile boolean running = false;
     private volatile String token = "";
@@ -70,7 +71,8 @@ public class PhoneScreenServerService extends Service {
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
     private HandlerThread captureThread;
-    private int screenW = 720, screenH = 1280;
+    private volatile int screenW = 720, screenH = 1280;
+    private volatile int displayW = 720, displayH = 1280;
 
     public static boolean isRunning() { return instance != null && instance.running; }
     public static String getToken() { return instance != null ? instance.token : ""; }
@@ -186,8 +188,22 @@ public class PhoneScreenServerService extends Service {
 
     private void startCapture(int resultCode, Intent data) throws Exception {
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int srcW = Math.max(1, dm.widthPixels);
-        int srcH = Math.max(1, dm.heightPixels);
+        android.view.WindowManager wm = (android.view.WindowManager) getSystemService(Context.WINDOW_SERVICE);
+        int realW = 0, realH = 0;
+        if (wm != null && Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Rect bounds = wm.getCurrentWindowMetrics().getBounds();
+            realW = bounds.width();
+            realH = bounds.height();
+        } else if (wm != null) {
+            DisplayMetrics real = new DisplayMetrics();
+            wm.getDefaultDisplay().getRealMetrics(real);
+            realW = real.widthPixels;
+            realH = real.heightPixels;
+        }
+        // Accessibility gestures use full display pixels, not the downscaled virtual display
+        displayW = Math.max(1, realW > 0 ? realW : dm.widthPixels);
+        displayH = Math.max(1, realH > 0 ? realH : dm.heightPixels);
+        int srcW = displayW, srcH = displayH;
         screenW = Math.min(srcW, 720);
         screenH = Math.max(1, (int) ((long) srcH * screenW / srcW));
 
@@ -315,7 +331,8 @@ public class PhoneScreenServerService extends Service {
                     break;
                 case "/info":
                     respond(out, 200, "application/json; charset=utf-8",
-                            ("{\"ok\":true,\"w\":" + screenW + ",\"h\":" + screenH
+                            ("{\"ok\":true,\"w\":" + displayW + ",\"h\":" + displayH
+                                    + ",\"captureW\":" + screenW + ",\"captureH\":" + screenH
                                     + ",\"capture\":" + (latestJpeg != null)
                                     + ",\"accessibility\":" + PhoneAccessibilityService.isEnabled(this)
                                     + ",\"keyboard\":" + (LcKeyboardService.getInstance() != null)
@@ -350,8 +367,8 @@ public class PhoneScreenServerService extends Service {
         // Normalized cursor tracking (no injection on hover)
         float[] pt = point(p);
         if (pt != null) {
-            pointerX = pt[0] / Math.max(1f, screenW);
-            pointerY = pt[1] / Math.max(1f, screenH);
+            pointerX = pt[0] / Math.max(1f, displayW);
+            pointerY = pt[1] / Math.max(1f, displayH);
         }
 
         switch (type) {
@@ -379,7 +396,7 @@ public class PhoneScreenServerService extends Service {
             }
             case "dbltap": {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
-                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                float[] t = pt != null ? pt : new float[]{pointerX * displayW, pointerY * displayH};
                 final float tx = t[0], ty = t[1];
                 ax.tap(tx, ty);
                 main.postDelayed(() -> { PhoneAccessibilityService a = PhoneAccessibilityService.getInstance(); if (a != null) a.tap(tx, ty); }, 110);
@@ -387,14 +404,14 @@ public class PhoneScreenServerService extends Service {
             }
             case "scroll": {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
-                float dy = flt(p.get("dy"), 0.25f);
+                float dy = flt(p.get("dy"), 0.22f);
                 float y2 = Math.max(0.04f, Math.min(0.96f, pointerY + dy));
-                ax.swipe(pointerX * screenW, pointerY * screenH, pointerX * screenW, y2 * screenH, 240);
+                ax.swipe(pointerX * displayW, pointerY * displayH, pointerX * displayW, y2 * displayH, 220);
                 break;
             }
             case "tap": case "click": {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
-                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                float[] t = pt != null ? pt : new float[]{pointerX * displayW, pointerY * displayH};
                 ax.tap(t[0], t[1]);
                 break;
             }
@@ -407,39 +424,43 @@ public class PhoneScreenServerService extends Service {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
                 float x1 = flt(p.get("x1"), pointerX), y1 = flt(p.get("y1"), pointerY);
                 float x2 = flt(p.get("x2"), pointerX), y2 = flt(p.get("y2"), pointerY);
-                ax.swipe(x1 * screenW, y1 * screenH, x2 * screenW, y2 * screenH, (long) flt(p.get("duration"), 300));
+                ax.swipe(x1 * displayW, y1 * displayH, x2 * displayW, y2 * displayH, (long) flt(p.get("duration"), 300));
                 break;
             }
             case "down": {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
-                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                float[] t = pt != null ? pt : new float[]{pointerX * displayW, pointerY * displayH};
                 synchronized (pathLock) {
-                    dragX.clear(); dragY.clear();
-                    dragX.add(t[0]); dragY.add(t[1]);
+                    dragX.clear(); dragY.clear(); dragT.clear();
+                    dragX.add(t[0]); dragY.add(t[1]); dragT.add(eventTime(p));
                 }
                 break;
             }
             case "move": {
                 if (ax == null) break;
-                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                float[] t = pt != null ? pt : new float[]{pointerX * displayW, pointerY * displayH};
                 synchronized (pathLock) {
-                    if (!dragX.isEmpty()) { dragX.add(t[0]); dragY.add(t[1]); }
+                    if (!dragX.isEmpty() && dragX.size() < 240) {
+                        dragX.add(t[0]); dragY.add(t[1]); dragT.add(eventTime(p));
+                    }
                 }
                 break;
             }
             case "up": {
                 if (ax == null) { lastError = "Accessibility service not enabled"; break; }
-                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                float[] t = pt != null ? pt : new float[]{pointerX * displayW, pointerY * displayH};
                 synchronized (pathLock) {
-                    if (!dragX.isEmpty()) { dragX.add(t[0]); dragY.add(t[1]); }
+                    if (!dragX.isEmpty()) { dragX.add(t[0]); dragY.add(t[1]); dragT.add(eventTime(p)); }
                     if (dragX.size() >= 2) {
                         float[] xs = new float[dragX.size()], ys = new float[dragY.size()];
+                        long[] ts = new long[dragT.size()];
                         for (int i = 0; i < xs.length; i++) { xs[i] = dragX.get(i); ys[i] = dragY.get(i); }
-                        ax.gesturePath(xs, ys, Math.min(1200, 120 + xs.length * 25));
+                        for (int i = 0; i < ts.length; i++) ts[i] = dragT.get(i);
+                        ax.gesturePath(xs, ys, ts);
                     } else if (dragX.size() == 1) {
                         ax.tap(dragX.get(0), dragY.get(0));
                     }
-                    dragX.clear(); dragY.clear();
+                    dragX.clear(); dragY.clear(); dragT.clear();
                 }
                 break;
             }
@@ -451,11 +472,19 @@ public class PhoneScreenServerService extends Service {
             float x = flt(p.get("x"), -1), y = flt(p.get("y"), -1);
             if (x < 0 || y < 0) return null;
             if (x > 1.01f || y > 1.01f) {
-                float w = flt(p.get("w"), screenW), h = flt(p.get("h"), screenH);
+                float w = flt(p.get("w"), displayW), h = flt(p.get("h"), displayH);
                 x = x / Math.max(1f, w); y = y / Math.max(1f, h);
             }
-            return new float[]{Math.max(0, Math.min(1, x)) * screenW, Math.max(0, Math.min(1, y)) * screenH};
+            return new float[]{Math.max(0, Math.min(1, x)) * displayW, Math.max(0, Math.min(1, y)) * displayH};
         } catch (Exception e) { return null; }
+    }
+
+    private static long eventTime(Map<String, String> p) {
+        try {
+            String t = p.get("t");
+            if (t != null && !t.isEmpty()) return Long.parseLong(t);
+        } catch (Exception ignored) {}
+        return System.currentTimeMillis();
     }
 
     private static float flt(String s, float d) {

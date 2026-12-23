@@ -55,15 +55,47 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return dispatchGesture(gd, null, null);
     }
 
-    public boolean gesturePath(float[] xs, float[] ys, long duration) {
-        if (Build.VERSION.SDK_INT < 24 || xs == null || xs.length < 2) return tap(xs != null && xs.length > 0 ? xs[0] : 0, ys != null && ys.length > 0 ? ys[0] : 0);
-        Path p = new Path();
-        p.moveTo(xs[0], ys[0]);
-        for (int i = 1; i < xs.length; i++) p.lineTo(xs[i], ys[i]);
-        long d = Math.max(120, Math.min(2000, duration));
-        GestureDescription gd = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, d)).build();
-        return dispatchGesture(gd, null, null);
+    /**
+     * Dispatches a continuous drag whose per-segment timing matches the real
+     * elapsed time between PC pointer events. Uses continueStroke so the touch
+     * stays down for the entire gesture (needed for scrolling, sliders, dragging).
+     */
+    public boolean gesturePath(float[] xs, float[] ys, long[] ts) {
+        if (Build.VERSION.SDK_INT < 24 || xs == null || ys == null || xs.length < 2)
+            return tap(xs != null && xs.length > 0 ? xs[0] : 0f, ys != null && ys.length > 0 ? ys[0] : 0f);
+
+        // Downsample to at most 24 points while preserving start and end
+        final int maxPts = 24;
+        int n = xs.length;
+        if (n > maxPts) {
+            float[] nx = new float[maxPts], ny = new float[maxPts];
+            long[] nt = (ts != null && ts.length == n) ? new long[maxPts] : null;
+            for (int k = 0; k < maxPts; k++) {
+                int idx = Math.round(k * (n - 1) / (float) (maxPts - 1));
+                nx[k] = xs[idx]; ny[k] = ys[idx];
+                if (nt != null) nt[k] = ts[idx];
+            }
+            xs = nx; ys = ny; ts = nt; n = maxPts;
+        }
+
+        boolean timed = ts != null && ts.length == n;
+        long rawTotal = timed ? Math.max(1, ts[n - 1] - ts[0]) : (long) (n - 1) * 60L;
+        double scale = Math.max(120.0 / rawTotal, Math.min(1.0, 5000.0 / rawTotal));
+
+        GestureDescription.Builder b = new GestureDescription.Builder();
+        long cursor = 0;
+        for (int i = 1; i < n; i++) {
+            long rawDur = timed ? Math.max(1, ts[i] - ts[i - 1]) : 60L;
+            long dur = Math.max(16, Math.min(600, (long) Math.round(rawDur * scale)));
+            Path seg = new Path();
+            seg.moveTo(xs[i - 1], ys[i - 1]);
+            seg.lineTo(xs[i], ys[i]);
+            b.addStroke(new GestureDescription.StrokeDescription(seg, cursor, dur, i > 1));
+            cursor += dur;
+            if (cursor >= 5000) break;
+        }
+        if (cursor < 70) return tap(xs[0], ys[0]);
+        return dispatchGesture(b.build(), null, null);
     }
 
     public boolean key(String key) {
