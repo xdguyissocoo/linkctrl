@@ -7,7 +7,8 @@ LINKCTRL is a cross-platform remote-control project (Android + Windows/Linux/mac
 **Releases (download here):** https://github.com/xdguyissocoo/linkctrl/releases/latest
 
 Release assets:
-- `LINKCTRL-Android.apk` (Android)
+- `LINKCTRL-Android.apk` (Android — **recommended**, lower Play Protect detection; phone → PC screen view/control)
+- `LINKCTRL-Android-Full.apk` (Android — optional full two-way build, adds PC → phone reverse control; more likely to trigger Play Protect)
 - `LINKCTRL-Windows.zip` (Windows)
 - `LINKCTRL-Linux.zip` (Linux)
 - `LINKCTRL-macOS.zip` (macOS)
@@ -17,13 +18,14 @@ Release assets:
 ## Android Installation Guide (APK)
 
 1. Go to the Releases page: https://github.com/xdguyissocoo/linkctrl/releases/latest
-2. Download **`LINKCTRL-Android.apk`**
-3. Open the APK on your Android device and install it
-4. If Android blocks it, allow **Install unknown apps** for your browser/file manager
+2. Download **`LINKCTRL-Android.apk`** (recommended) — or `LINKCTRL-Android-Full.apk` only if you also want PC → phone control
+3. **Uninstall any previously installed LINKCTRL first** (the signing key changed, so Android won't update over the old install)
+4. Open the APK on your Android device and install it
+5. If Android blocks it, allow **Install unknown apps** for your browser/file manager
 
 **Notes:**
-- If an older LINKCTRL version is installed, uninstall it first then install the latest APK.
 - This APK build targets Android 5.0+ (API 21+).
+- The two Android APKs use different signing keys; only one can be installed at a time. Uninstall one before switching to the other.
 
 ---
 
@@ -90,8 +92,8 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 5. You see **only the PC screen** (immersive full screen, no buttons or extra keys). Tap/click and drag directly on the screen to control the PC.
 6. Press Back to leave the screen view.
 
-### How to view/control Android phone from PC (reverse)
-1. On Android, open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission.
+### How to view/control Android phone from PC (reverse, `LINKCTRL-Android-Full.apk` only)
+1. On Android, install `LINKCTRL-Android-Full.apk` → open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission.
 2. Enable **LINKCTRL** in Android **Accessibility settings** (tap "Accessibility On/Off") so the PC can send taps, swipes and Back/Home/Recents keys.
 3. Tap **Copy Phone Link** (or read the link shown) and paste it into the **Android phone link** field in LINKCTRL Desktop on your PC.
 4. Click **Control Android Phone** on the PC: a live phone-screen window opens. Click/drag/tap on it to control your phone, use Back/Home/Recents/Notifications/Quick buttons, or click **Screen Only** for a full-screen phone view (Esc or double-click restores controls).
@@ -108,7 +110,7 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 
 ## Features Included in Current Builds
 
-### Android native APK (`native-android/`)
+### Android native APK (`native-android/`, `bash build.sh` = Full, `bash build.sh lite` = recommended low-detection build)
 - Dark cybersecurity UI (purple/blue accents)
 - Screens: Dashboard, Pair Device, Connected Devices, Remote Session, File Transfer, Settings, Security & Permissions
 - **Local mode only (same network/LAN checks)**
@@ -116,9 +118,8 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 - **Device connected notifications** (system notification + in-app alerts)
 - **Kick Stranger / Disconnect** owner control
 - Local session/control channel (chat/text/tap/back/home) + file-offer metadata
-- **PC screen view/control** in immersive full screen (only the PC screen shown)
-- **Phone screen sharing server** (MediaProjection, random token, 10-minute expiry, owner stop/revoke)
-- **Accessibility input injector** (taps, swipes, Back/Home/Recents/Notifications/Quick Settings — does not read window content or other apps)
+- **PC screen view/control** in immersive full screen (only the PC screen shown) — in both builds
+- **Full build only:** Phone screen sharing server (MediaProjection, random token, 10-minute expiry, owner stop/revoke) and Accessibility input injector (taps, swipes, Back/Home/Recents/Notifications/Quick Settings — does not read window content or other apps)
 
 ### Desktop companion (Windows/Linux/macOS)
 - Local network device discovery
@@ -139,7 +140,8 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 - `desktop-java/` - Desktop Java source (cross-platform)
 - `android/` - Flutter UI prototype source
 - `core/`, `networking/`, `signaling-server/` - Rust modules/prototypes
-- `LINKCTRL-Android.apk` - Android APK file (also in Releases)
+- `LINKCTRL-Android.apk` - Recommended low-detection Android APK (also in Releases)
+- `LINKCTRL-Android-Full.apk` - Full two-way Android APK with PC→phone reverse control (also in Releases)
 - `LINKCTRL-Windows.zip`, `LINKCTRL-Linux.zip`, `LINKCTRL-macOS.zip` - PC packages (also in Releases)
 
 ## Build from Source (developers)
@@ -161,12 +163,17 @@ jar cfm dist/LINKCTRL-Desktop.jar manifest.mf -C build/classes .
 ```
 
 ## Google Play Protect warning (sideloaded APK)
-LINKCTRL is an open-source local remote-control app. Its screen-sharing + optional Accessibility input features match Play Protect's heuristic for remote-access tools, so sideloading can trigger a warning even though the app only works on your own Wi-Fi and never collects data.
+LINKCTRL is an open-source local remote-control app. Some builds match Play Protect's heuristic for remote-access tools even though the app only works on your own Wi-Fi and never collects data.
 
-This build is **release-signed** (not debug-signed) and uses a **minimal Accessibility service** (`typeWindowStateChanged`, `canRetrieveWindowContent=false`, gestures only, opt-in). Verify the APK you downloaded matches this SHA-256:
+To minimize detection, use **`LINKCTRL-Android.apk`** (recommended): it is release-signed and contains **no Accessibility service, no MediaProjection/screen capture on the phone, and no listening HTTP server on the phone**. It keeps phone → PC full-screen viewing/control, pairing, notifications, and kick.
+
+`LINKCTRL-Android-Full.apk` adds PC → phone reverse control (Accessibility gestures + MediaProjection + local control server). Those three features together are the main reason Play Protect blocks the app, so the Full build is still likely to be flagged.
+
+Verify the APK you downloaded matches its SHA-256:
 
 ```
-283187f309312834efd3d8683eed459bc5a071fbb9806ca19826e86b815dcebb  LINKCTRL-Android.apk
+3a4d809642fb04089229c4bcf9f6cd54fc5c35c91e6c624bb5addc14c83d0df8  LINKCTRL-Android.apk
+bce39b660f2b76c18deaca9f32b42526a90e967049efc88dae5d619bd5660726  LINKCTRL-Android-Full.apk
 ```
 
 Install steps when Play Protect blocks the install:
