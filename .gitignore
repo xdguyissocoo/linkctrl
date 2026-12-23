@@ -1,0 +1,10 @@
+# Native Android build outputs
+native-android/build/
+# Rust build outputs
+**/target/
+# Flutter build outputs
+android/app/build/
+*.iml
+.gradle/
+local.properties
+.DS_Store
