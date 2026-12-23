@@ -57,10 +57,24 @@ public class ScreenServer {
         return token.equals(t);
     }
 
+    private boolean allowedRemote(HttpExchange ex) {
+        try {
+            String ip = ex.getRemoteAddress().getAddress().getHostAddress();
+            return isPrivateLanIp(ip) || "127.0.0.1".equals(ip) || "::1".equals(ip);
+        } catch (Exception e) { return false; }
+    }
+    private static boolean isPrivateLanIp(String ip) {
+        if (ip == null) return false;
+        if (ip.startsWith("::ffff:")) ip = ip.substring(7);
+        return ip.startsWith("10.") || ip.startsWith("192.168.") || ip.startsWith("172.16.") || ip.startsWith("172.17.") || ip.startsWith("172.18.") || ip.startsWith("172.19.") || ip.startsWith("172.2") || ip.startsWith("172.30.") || ip.startsWith("172.31.") || ip.startsWith("127.");
+    }
+
     private void send(HttpExchange ex, int code, String ct, byte[] body) throws IOException {
         ex.getResponseHeaders().set("Content-Type", ct);
         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        ex.getResponseHeaders().set("Cache-Control", "no-store, no-cache, must-revalidate");
+        ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        ex.getResponseHeaders().set("X-Frame-Options", "DENY");
         ex.sendResponseHeaders(code, body.length);
         OutputStream os = ex.getResponseBody();
         os.write(body);
@@ -72,6 +86,7 @@ public class ScreenServer {
 
     class RootHandler implements HttpHandler {
         public void handle(HttpExchange ex) throws IOException {
+            if (!allowedRemote(ex)) { sendText(ex, 403, "Forbidden: local network only"); return; }
             String html = html();
             send(ex, 200, "text/html; charset=utf-8", html.getBytes(StandardCharsets.UTF_8));
         }
@@ -79,6 +94,7 @@ public class ScreenServer {
 
     class InfoHandler implements HttpHandler {
         public void handle(HttpExchange ex) throws IOException {
+            if (!allowedRemote(ex)) { sendText(ex, 403, "Forbidden: local network only"); return; }
             if (!auth(ex)) { sendText(ex, 401, "unauthorized"); return; }
             sendText(ex, 200, "{\"ok\":true,\"w\":"+screenRect.width+",\"h\":"+screenRect.height+"}");
         }
@@ -86,6 +102,7 @@ public class ScreenServer {
 
     class ShotHandler implements HttpHandler {
         public void handle(HttpExchange ex) throws IOException {
+            if (!allowedRemote(ex)) { sendText(ex, 403, "Forbidden: local network only"); return; }
             if (!auth(ex)) { sendText(ex, 401, "unauthorized"); return; }
             try {
                 BufferedImage img = robot.createScreenCapture(screenRect);
@@ -116,6 +133,7 @@ public class ScreenServer {
 
     class EventHandler implements HttpHandler {
         public void handle(HttpExchange ex) throws IOException {
+            if (!allowedRemote(ex)) { sendText(ex, 403, "Forbidden: local network only"); return; }
             if (!auth(ex)) { sendText(ex, 401, "unauthorized"); return; }
             try {
                 String body = readAll(ex.getRequestBody());
@@ -348,62 +366,139 @@ public class ScreenServer {
         return "<!doctype html><html><head><meta charset='utf-8'/>" +
             "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'/>" +
             "<title>LINKCTRL Remote</title>" +
-            "<style>body{margin:0;background:#0a0a0a;color:#f0f0f5;font-family:system-ui,-apple-system,sans-serif;}"+
-            ".top{padding:10px 12px;background:#141418;border-bottom:1px solid #2a2a33;position:sticky;top:0;z-index:5;}"+
-            ".row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}"+
-            "button{background:#6A0DAD;color:#fff;border:none;border-radius:10px;padding:10px 12px;font-weight:600;}"+
-            "button.alt{background:#1c1c22;border:1px solid #3a3a44;}"+
-            "button.blue{background:#008FB3;}"+
-            "input{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:10px;padding:10px;min-width:120px;}"+
-            "#status{font-size:12px;color:#9a9aa5;margin-top:6px;}"+
-            "#wrap{padding:8px;}#screen{width:100%;height:auto;border-radius:10px;border:1px solid #2a2a33;background:#111;touch-action:none;}"+
-            ".hint{font-size:12px;color:#9a9aa5;padding:0 10px 10px;}"+
+            "<style>html,body{margin:0;height:100%;background:#0a0a0a;color:#f0f0f5;font-family:system-ui,-apple-system,sans-serif;}" +
+            "body{display:flex;flex-direction:column;}" +
+            ".top{padding:10px 12px;background:#141418;border-bottom:1px solid #2a2a33;position:sticky;top:0;z-index:10;}" +
+            ".row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}" +
+            "button{background:#6A0DAD;color:#fff;border:none;border-radius:10px;padding:10px 12px;font-weight:600;}" +
+            "button.alt{background:#1c1c22;border:1px solid #3a3a44;}" +
+            "button.blue{background:#008FB3;}" +
+            "button.danger{background:#8B1E1E;}" +
+            "input{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:10px;padding:10px;min-width:120px;}" +
+            "#status{font-size:12px;color:#9a9aa5;margin-top:6px;}" +
+            "#wrap{padding:8px;flex:1;min-height:0;}" +
+            "#screen{width:100%;height:auto;max-height:72vh;border-radius:10px;border:1px solid #2a2a33;background:#111;touch-action:none;object-fit:contain;}" +
+            ".hint{font-size:12px;color:#9a9aa5;padding:0 10px 10px;}" +
+            ".panel{display:none;}" +
+            ".panel.active{display:block;}" +
+            "#mousePanel{position:relative;padding:8px;flex:1;min-height:0;}" +
+            "#mousePad{width:100%;height:calc(100vh - 20px);min-height:320px;border-radius:14px;border:1px solid #3a3a44;background:radial-gradient(circle at 50% 40%, #191925 0%, #101016 60%, #0b0b0f 100%);touch-action:none;position:relative;overflow:hidden;}" +
+            "#mouseDot{position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid #00D1FF;background:rgba(0,209,255,0.18);transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none;box-shadow:0 0 16px rgba(0,209,255,0.35);}" +
+            "#mouseCenter{position:absolute;left:50%;top:50%;width:2px;height:2px;background:#6A0DAD;transform:translate(-50%,-50%);opacity:0.6;}" +
+            "#kbdPanel{padding:10px;flex:1;min-height:100vh;overflow:auto;background:#0a0a0a;}" +
+            ".kbdGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px;}" +
+            ".kbdGrid button{padding:14px 8px;font-size:14px;}" +
+            ".wide{grid-column:span 2;}" +
+            ".small{font-size:12px;color:#9a9aa5;}" +
             "</style></head><body>" +
-            "<div class='top'><div class='row'>"+
-            "<strong style='color:#00D1FF'>LINKCTRL Remote</strong>"+
-            "<input id='token' placeholder='Token' style='width:120px'/>"+
-            "<button class='blue' onclick='connect()'>Connect</button>"+
-            "<button class='alt' onclick='toggleRun()' id='runBtn'>Pause</button>"+
-            "</div>"+
-            "<div class='row' style='margin-top:8px'>"+
-            "<input id='text' placeholder='Type text to send...' style='flex:1;min-width:140px'/>"+
-            "<button onclick='sendText()'>Send Text</button>"+
-            "</div>"+
-            "<div class='row' style='margin-top:8px'>"+
-            "<button class='alt' onclick=\"sendKey('Backspace')\">Backspace</button>"+
-            "<button class='alt' onclick=\"sendKey('Enter')\">Enter</button>"+
-            "<button class='alt' onclick=\"sendKey('Escape')\">Esc</button>"+
-            "<button class='alt' onclick=\"sendKey('Tab')\">Tab</button>"+
-            "<button class='alt' onclick=\"sendKey('Ctrl+A')\">Ctrl+A</button>"+
-            "<button class='alt' onclick=\"sendKey('Ctrl+C')\">Ctrl+C</button>"+
-            "<button class='alt' onclick=\"sendKey('Ctrl+V')\">Ctrl+V</button>"+
-            "<button class='alt' onclick=\"sendKey('Alt+Tab')\">Alt+Tab</button>"+
-            "</div>"+
-            "<div id='status'>Enter the token shown on the PC app, then tap Connect.</div></div>"+
-            "<div id='wrap'><img id='screen' src='' alt='PC screen will appear here'/></div>"+
-            "<div class='hint'>Tap to click. Drag to move mouse. Two-finger scroll may vary by browser; use buttons/keyboard for reliability. For security, use only on your own local network.</div>"+
-            "<script>"+
-            "let token=''; let running=true; let timer=null; let img=document.getElementById('screen'); let status=document.getElementById('status');"+
-            "let lastSend=0;"+
-            "function q(name){return document.getElementById(name)}"+
-            "function connect(){token=q('token').value.trim(); if(!token){status.textContent='Token required.';return;} status.textContent='Connected. Loading screen...'; if(timer) clearInterval(timer); timer=setInterval(loadFrame, 700); loadFrame(); }"+
-            "function toggleRun(){running=!running; q('runBtn').textContent=running?'Pause':'Resume'; status.textContent=running?'Live.':'Paused.'; if(running) loadFrame(); }"+
-            "function loadFrame(){ if(!running||!token) return; img.src='/shot.jpg?token='+encodeURIComponent(token)+'&t='+Date.now(); }"+
-            "img.addEventListener('load',()=>{ status.textContent='Live screen connected. Tap/click the screen to control.'; });"+
-            "img.addEventListener('error',()=>{ if(token) status.textContent='Cannot load screen. Check token/network.'; });"+
-            "function posFromEvent(e){ const r=img.getBoundingClientRect(); const t=(e.touches&&e.touches[0])?e.touches[0]:(e.changedTouches&&e.changedTouches[0])?e.changedTouches[0]:e;"+
-            " const x=Math.max(0,Math.min(r.width, t.clientX-r.left)); const y=Math.max(0,Math.min(r.height, t.clientY-r.top));"+
-            " return {x:x, y:y, w:r.width, h:r.height}; }"+
-            "async function sendEvent(params){ if(!token) return; params.token=token; const body=new URLSearchParams(params).toString(); try{ await fetch('/event?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}); }catch(e){} }"+
-            "img.addEventListener('click', (e)=>{ const p=posFromEvent(e); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); });"+
-            "img.addEventListener('dblclick', (e)=>{ const p=posFromEvent(e); sendEvent({type:'dblclick',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); e.preventDefault(); });"+
-            "img.addEventListener('contextmenu', (e)=>{ e.preventDefault(); const p=posFromEvent(e); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'right'}); });"+
-            "let dragging=false;"+
-            "img.addEventListener('touchstart',(e)=>{ dragging=true; const p=posFromEvent(e); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});"+
-            "img.addEventListener('touchmove',(e)=>{ if(!dragging) return; e.preventDefault(); const now=Date.now(); if(now-lastSend<80) return; lastSend=now; const p=posFromEvent(e); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});"+
-            "img.addEventListener('touchend',(e)=>{ dragging=false; const p=posFromEvent(e); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});"+
-            "function sendText(){ const t=q('text').value; if(!t) return; sendEvent({type:'text', text:t}); q('text').value=''; }"+
-            "function sendKey(k){ sendEvent({type:'key', key:k}); }"+
+            "<div class='top'>" +
+            " <div class='row'>" +
+            "  <strong style='color:#00D1FF'>LINKCTRL Remote</strong>" +
+            "  <input id='token' placeholder='Token' style='width:120px'/>" +
+            "  <button class='blue' onclick='connect()'>Connect</button>" +
+            "  <button class='alt' onclick='toggleRun()' id='runBtn'>Pause</button>" +
+            "  <button class='alt' onclick='toggleFull()'>Full Screen</button>" +
+            " </div>" +
+            " <div class='row' style='margin-top:8px'>" +
+            "  <button id='modeScreen' class='blue' onclick=\"setMode('screen')\">Screen Mode</button>" +
+            "  <button id='modeMouse' class='alt' onclick=\"setMode('mouse')\">Mouse Mode</button>" +
+            "  <button id='modeKeyboard' class='alt' onclick=\"setMode('keyboard')\">Keyboard Mode</button>" +
+            " </div>" +
+            " <div id='status'>Secure local mode. Enter token and Connect. Same Wi-Fi only.</div>" +
+            "</div>" +
+
+            "<div id='screenPanel' class='panel active'>" +
+            " <div id='wrap'><img id='screen' src='' alt='PC screen will appear here'/></div>" +
+            " <div class='hint'>Screen mode: tap to click, drag to move. Use Mouse/Keyboard modes for dedicated full-screen control.</div>" +
+            "</div>" +
+
+            "<div id='mousePanel' class='panel'>" +
+            " <div id='mousePad'><div id='mouseCenter'></div><div id='mouseDot'></div>" +
+            "  <div style='position:absolute;left:10px;top:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;z-index:5'>" +
+            "   <button onclick=\"mouseClick('left')\">Left</button>" +
+            "   <button class='alt' onclick=\"mouseClick('right')\">Right</button>" +
+            "   <button class='alt' onclick=\"mouseClick('double')\">Double</button>" +
+            "   <button class='alt' onclick=\"sendScroll(-1)\">Scroll Up</button>" +
+            "   <button class='alt' onclick=\"sendScroll(1)\">Scroll Down</button>" +
+            "   <button class='alt' onclick=\"setMode('screen')\">Back</button>" +
+            "  </div>" +
+            "  <div style='position:absolute;bottom:10px;left:10px;right:10px;text-align:center;font-size:12px;color:#9a9aa5'>Mouse mode (full screen): drag to move PC mouse. Tap for left click.</div>" +
+            " </div>" +
+            "</div>" +
+
+            "<div id='kbdPanel' class='panel'>" +
+            " <div class='row'>" +
+            "  <button class='alt' onclick=\"setMode('screen')\">Back</button>" +
+            "  <button class='alt' onclick='toggleFull()'>Full Screen</button>" +
+            "  <div class='small'>Keyboard mode (virtual keyboard / quick keys)</div>" +
+            " </div>" +
+            " <div class='row' style='margin-top:8px'>" +
+            "  <input id='text' placeholder='Type text to send...' style='flex:1;min-width:140px'/>" +
+            "  <button onclick='sendText()'>Send</button>" +
+            "  <button class='danger' onclick=\"q('text').value=''\">Clear</button>" +
+            " </div>" +
+            " <div class='kbdGrid'>" +
+            "  <button class='alt' onclick=\"sendKey('Escape')\">Esc</button>" +
+            "  <button class='alt' onclick=\"sendKey('Tab')\">Tab</button>" +
+            "  <button class='alt' onclick=\"sendKey('Backspace')\">Backspace</button>" +
+            "  <button class='alt' onclick=\"sendKey('Enter')\">Enter</button>" +
+            "  <button class='alt' onclick=\"sendKey('Ctrl+A')\">Ctrl+A</button>" +
+            "  <button class='alt' onclick=\"sendKey('Ctrl+C')\">Ctrl+C</button>" +
+            "  <button class='alt' onclick=\"sendKey('Ctrl+V')\">Ctrl+V</button>" +
+            "  <button class='alt' onclick=\"sendKey('Ctrl+X')\">Ctrl+X</button>" +
+            "  <button class='alt' onclick=\"sendKey('Ctrl+Z')\">Ctrl+Z</button>" +
+            "  <button class='alt' onclick=\"sendKey('Alt+Tab')\">Alt+Tab</button>" +
+            "  <button class='alt' onclick=\"sendKey('Win')\">Win</button>" +
+            "  <button class='alt' onclick=\"sendKey('Delete')\">Delete</button>" +
+            "  <button class='alt' onclick=\"sendKey('ArrowLeft')\">Left</button>" +
+            "  <button class='alt' onclick=\"sendKey('ArrowUp')\">Up</button>" +
+            "  <button class='alt' onclick=\"sendKey('ArrowDown')\">Down</button>" +
+            "  <button class='alt' onclick=\"sendKey('ArrowRight')\">Right</button>" +
+            "  <button class='alt wide' onclick=\"sendKey('Home')\">Home</button>" +
+            "  <button class='alt wide' onclick=\"sendKey('End')\">End</button>" +
+            "  <button class='alt wide' onclick=\"typeLiteral(' ')\">Space</button>" +
+            "  <button class='alt wide' onclick=\"typeLiteral('\\n')\">New Line</button>" +
+            " </div>" +
+            " <div class='hint'>Keyboard mode: use your phone as a virtual keyboard/controller. Your phone OS keyboard can also type into the text box.</div>" +
+            "</div>" +
+
+            "<script>" +
+            "let token=''; let running=true; let timer=null; let img=document.getElementById('screen'); let status=document.getElementById('status');" +
+            "let lastSend=0; let mode='screen'; let cursor={x:0,y:0,init:false};" +
+            "function q(id){return document.getElementById(id)}" +
+            "function getTokenFromUrl(){try{const u=new URL(window.location.href);return u.searchParams.get('token')||'';}catch(e){return ''}}" +
+            "function getModeFromUrl(){try{const u=new URL(window.location.href);return (u.searchParams.get('mode')||'screen').toLowerCase();}catch(e){return 'screen'}}" +
+            "q('token').value=getTokenFromUrl();" +
+            "function connect(){token=q('token').value.trim(); if(!token){status.textContent='Token required.';return;} localStorage.setItem('lc_token',token); status.textContent='Connected. Loading screen...'; if(timer) clearInterval(timer); timer=setInterval(loadFrame, 700); loadFrame(); }" +
+            "const saved=localStorage.getItem('lc_token'); if(!q('token').value && saved){q('token').value=saved;}" +
+            "function toggleRun(){running=!running; q('runBtn').textContent=running?'Pause':'Resume'; status.textContent=running?'Live/ready.':'Paused.'; if(running) loadFrame(); }" +
+            "function toggleFull(){ if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(()=>{}); } else { document.exitFullscreen().catch(()=>{}); } }" +
+            "function setMode(m){ mode=m; ['screen','mouse','keyboard'].forEach(x=>{ q(x+'Panel').classList.toggle('active',x===m); const b=q('mode'+x.charAt(0).toUpperCase()+x.slice(1)); if(b) b.className=(x===m?'blue':'alt'); }); const top=document.querySelector('.top'); if(m==='mouse'||m==='keyboard'){ top.style.display='none'; } else { top.style.display='block'; } status.textContent='Mode: '+m.toUpperCase() + (token?'':' (connect first)'); if(m==='screen') loadFrame(); }" +
+            "function loadFrame(){ if(!running||!token) return; img.src='/shot.jpg?token='+encodeURIComponent(token)+'&t='+Date.now(); }" +
+            "img.addEventListener('load',()=>{ if(mode==='screen') status.textContent='Live screen connected (same Wi-Fi).'; });" +
+            "img.addEventListener('error',()=>{ if(token && mode==='screen') status.textContent='Cannot load screen. Check token/network/permissions.'; });" +
+            "function posFromEvent(e, el){ const r=el.getBoundingClientRect(); const t=(e.touches&&e.touches[0])?e.touches[0]:(e.changedTouches&&e.changedTouches[0])?e.changedTouches[0]:e; const x=Math.max(0,Math.min(r.width,t.clientX-r.left)); const y=Math.max(0,Math.min(r.height,t.clientY-r.top)); return {x:x,y:y,w:r.width,h:r.height}; }" +
+            "async function sendEvent(params){ if(!token) return; params.token=token; const body=new URLSearchParams(params).toString(); try{ await fetch('/event?token='+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}); }catch(e){} }" +
+            "img.addEventListener('click',(e)=>{ const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); });" +
+            "img.addEventListener('dblclick',(e)=>{ const p=posFromEvent(e,img); sendEvent({type:'dblclick',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); e.preventDefault(); });" +
+            "img.addEventListener('contextmenu',(e)=>{ e.preventDefault(); const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'right'}); });" +
+            "let dragging=false;" +
+            "img.addEventListener('touchstart',(e)=>{ dragging=true; const p=posFromEvent(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});" +
+            "img.addEventListener('touchmove',(e)=>{ if(!dragging) return; e.preventDefault(); const now=Date.now(); if(now-lastSend<80) return; lastSend=now; const p=posFromEvent(e,img); sendEvent({type:'move',x:p.x,y:p.y,w:p.w,h:p.h}); },{passive:false});" +
+            "img.addEventListener('touchend',(e)=>{ dragging=false; const p=posFromEvent(e,img); sendEvent({type:'click',x:p.x,y:p.y,w:p.w,h:p.h,btn:'left'}); },{passive:false});" +
+            "function sendText(){ const t=q('text').value; if(!t) return; sendEvent({type:'text', text:t}); q('text').value=''; }" +
+            "function typeLiteral(t){ sendEvent({type:'text', text:t}); }" +
+            "function sendKey(k){ sendEvent({type:'key', key:k}); }" +
+            "const pad=q('mousePad'); const dot=q('mouseDot');" +
+            "function setDot(p){ dot.style.left=p.x+'px'; dot.style.top=p.y+'px'; }" +
+            "function ensureCursor(){ if(cursor.init) return; const r=pad.getBoundingClientRect(); cursor.x=r.width/2; cursor.y=r.height/2; cursor.init=true; setDot(cursor); }" +
+            "pad.addEventListener('pointerdown',(e)=>{ ensureCursor(); try{pad.setPointerCapture(e.pointerId);}catch(_){ } const p=posFromEvent(e,pad); pad._last=p; pad._moved=false; });" +
+            "pad.addEventListener('pointermove',(e)=>{ if(!pad._last) return; const p=posFromEvent(e,pad); const dx=p.x-pad._last.x; const dy=p.y-pad._last.y; if(Math.abs(dx)>1||Math.abs(dy)>1) pad._moved=true; pad._last=p; cursor.x=Math.max(0,Math.min(p.w,cursor.x+dx*1.6)); cursor.y=Math.max(0,Math.min(p.h,cursor.y+dy*1.6)); setDot(cursor); const now=Date.now(); if(now-lastSend<40) return; lastSend=now; sendEvent({type:'move',x:cursor.x,y:cursor.y,w:p.w,h:p.h}); });" +
+            "pad.addEventListener('pointerup',(e)=>{ if(!pad._last) return; if(!pad._moved){ const r=pad.getBoundingClientRect(); sendEvent({type:'click',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'left'}); } pad._last=null; pad._moved=false; });" +
+            "function mouseClick(kind){ ensureCursor(); const r=pad.getBoundingClientRect(); if(kind==='double'){ sendEvent({type:'dblclick',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'left'}); } else if(kind==='right'){ sendEvent({type:'click',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'right'}); } else { sendEvent({type:'click',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'left'}); } }" +
+            "function sendScroll(dy){ sendEvent({type:'scroll',dy:String(dy)}); }" +
+            "window.addEventListener('resize',()=>{ cursor.init=false; });" +
+            "setMode(getModeFromUrl()); if(q('token').value.trim()){ connect(); }" +
             "</script></body></html>";
     }
 }

@@ -77,7 +77,7 @@ public class LinkCtrlDesktop {
     // Screen share (for phone browser control)
     private ScreenServer screenServer;
     private final int screenPort = 17832;
-    private final String screenToken = Integer.toString(100000 + new java.util.Random().nextInt(900000));
+    private final String screenToken = java.util.UUID.randomUUID().toString().replace("-","").substring(0, 12);
     private final JLabel screenShareLabel = new JLabel();
 
     public static void main(String[] args) throws Exception {
@@ -184,8 +184,9 @@ public class LinkCtrlDesktop {
 
     void refreshIp() { 
         ipLabel.setText("This PC: " + getLocalIp() + "  •  Port: " + TCP_PORT + "  •  ID: " + deviceId); 
-        String url = "http://" + getLocalIp() + ":" + screenPort + "/?token=" + screenToken;
-        screenShareLabel.setText("Phone control link: " + url + "  (token: " + screenToken + ")");
+        String base = "http://" + getLocalIp() + ":" + screenPort + "/";
+        String url = base + "?token=" + screenToken;
+        screenShareLabel.setText("Phone control: " + url + "  |  mouse: " + base + "?token=" + screenToken + "&mode=mouse  |  keyboard: " + base + "?token=" + screenToken + "&mode=keyboard");
     }
 
     void startScreenServer() {
@@ -201,12 +202,12 @@ public class LinkCtrlDesktop {
     }
 
     void copyScreenLink() {
-        String url = "http://" + getLocalIp() + ":" + screenPort + "/";
-        String text = url + "  (token: " + screenToken + ")";
+        String base = "http://" + getLocalIp() + ":" + screenPort + "/";
+        String text = "Screen: " + base + "?token=" + screenToken + "\nMouse: " + base + "?token=" + screenToken + "&mode=mouse\nKeyboard: " + base + "?token=" + screenToken + "&mode=keyboard";
         try {
             java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(text);
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
-            JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen this on your phone (same Wi-Fi) and enter the token.");
+            JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen on your phone (same Wi-Fi).");
         } catch (Exception e) {
             alert("Could not copy link: " + e.getMessage());
         }

@@ -39,6 +39,7 @@
         <activity android:name=".FileTransferActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SecurityActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".PcControlWebActivity" android:exported="false" android:configChanges="orientation|keyboardHidden|screenSize" android:screenOrientation="sensor" />
 
         <service
             android:name=".LinkCtrlService"

@@ -82,17 +82,24 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 3. Extract it
 4. Run `run-linkctrl-mac.command`
 
-### How to share/control PC screen from phone (works now)
+### How to share/control PC screen from phone (in-app)
 1. Start LINKCTRL Desktop on your PC (double-click the launcher).
 2. On the PC app, copy the **Phone control link** shown at the top (includes token).
 3. Make sure phone and PC are on the **same Wi-Fi/LAN**.
-4. On Android, open LINKCTRL → Remote Session → paste the link into **"View & Control PC Screen"** → Open.
-5. The phone browser will show the PC screen and let you tap/type to control it.
+4. On Android, open LINKCTRL → **Remote Session** → paste the PC link.
+5. Choose a mode:
+   - **Open Screen** = live PC screen view + tap/drag control (full-screen button available)
+   - **Mouse Mode** = turns your phone into a full-screen touchpad/virtual mouse (drag to move, tap to click, left/right/double/scroll)
+   - **Keyboard Mode** = full-screen virtual keyboard / quick keys (type and send text/keys to PC)
+
+These modes open inside the LINKCTRL Android app (in-app WebView).
 
 ### PC Notes (all OS)
 - Use **Local Mode** (same Wi-Fi/LAN) for both devices.
 - Allow firewall prompts on first run (UDP `17830`, TCP `17831`, TCP `17832` for screen share).
 - If a stranger connects, use **Kick Stranger / Disconnect**.
+- macOS may require Accessibility + Screen Recording permissions for Java to control/view screen.
+- Some Linux Wayland sessions may limit screenshot/input automation (X11 works best).
 
 ---
 
@@ -146,10 +153,12 @@ jar cfm dist/LINKCTRL-Desktop.jar manifest.mf -C build/classes .
 ```
 
 ## Security Notes
-- Use Local Mode on trusted networks only
+- Use Local Mode on trusted networks only (same Wi-Fi/LAN)
+- PC screen-control link is protected by a random token and the desktop server rejects non-local-network clients
 - Approve only devices/codes you recognize
 - Owner can kick/disconnect any active session immediately
 - Connection events generate notifications/logs
+- For best security, use on your own private Wi-Fi (not public hotspots). Screen-control traffic is local-network HTTP with token gating (not internet-grade TLS/E2EE yet).
 
 ## License
 See repository files.
