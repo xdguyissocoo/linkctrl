@@ -73,6 +73,24 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         padCard.addView(nav);
         root.addView(padCard);
 
+        LinearLayout pcCard = Ui.card(this);
+        pcCard.addView(Ui.label(this, "View & Control PC Screen (same Wi-Fi)"));
+        TextView pcHint = Ui.muted(this, "On the LINKCTRL PC app, copy the Phone control link/token shown. Paste it here to open live screen control in your browser.");
+        pcHint.setPadding(0, Ui.dp(this,6),0,Ui.dp(this,8)); pcCard.addView(pcHint);
+        final EditText pcLink = new EditText(this); pcLink.setHint("http://192.168.x.x:17832/?token=123456"); pcLink.setTextColor(Ui.TEXT); pcLink.setHintTextColor(Ui.MUTED);
+        pcCard.addView(pcLink);
+        Button openPc = Ui.blueBtn(this, "Open PC Screen Control");
+        openPc.setOnClickListener(v -> {
+            String u = pcLink.getText().toString().trim();
+            if (u.isEmpty()) { Toast.makeText(this, "Paste the PC link first", Toast.LENGTH_SHORT).show(); return; }
+            if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://" + u;
+            try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))); }
+            catch (Exception e) { Toast.makeText(this, "Cannot open link: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+        LinearLayout.LayoutParams oplp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); oplp.topMargin=Ui.dp(this,8); openPc.setLayoutParams(oplp);
+        pcCard.addView(openPc);
+        root.addView(pcCard);
+
         LinearLayout msgCard = Ui.card(this);
         msgCard.addView(Ui.label(this, "Send Text / Command"));
         input = new EditText(this); input.setHint("Type message or remote text...");

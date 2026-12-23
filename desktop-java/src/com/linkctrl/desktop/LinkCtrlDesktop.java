@@ -10,6 +10,8 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
+import java.awt.image.BufferedImage;
+
 
 public class LinkCtrlDesktop {
     static final String MAGIC = "LINKCTRL1";
@@ -72,6 +74,12 @@ public class LinkCtrlDesktop {
     private Device pendingDevice = null;
     private final Object pairLock = new Object();
 
+    // Screen share (for phone browser control)
+    private ScreenServer screenServer;
+    private final int screenPort = 17832;
+    private final String screenToken = Integer.toString(100000 + new java.util.Random().nextInt(900000));
+    private final JLabel screenShareLabel = new JLabel();
+
     public static void main(String[] args) throws Exception {
         try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) {}
         SwingUtilities.invokeLater(() -> new LinkCtrlDesktop().start());
@@ -108,7 +116,8 @@ public class LinkCtrlDesktop {
         top.add(tleft, BorderLayout.WEST);
         status.setForeground(new Color(0x00D1FF));
         ipLabel.setForeground(new Color(0x9A9AA5));
-        JPanel tright = new JPanel(new GridLayout(0,1)); tright.setOpaque(false); tright.add(status); tright.add(ipLabel);
+        screenShareLabel.setForeground(new Color(0x4CAF82));
+        JPanel tright = new JPanel(new GridLayout(0,1)); tright.setOpaque(false); tright.add(status); tright.add(ipLabel); tright.add(screenShareLabel);
         top.add(tright, BorderLayout.EAST);
         root.add(top, BorderLayout.NORTH);
 
@@ -155,11 +164,17 @@ public class LinkCtrlDesktop {
         nameField.setBackground(new Color(28,28,34)); nameField.setForeground(Color.WHITE); nameField.setCaretColor(Color.WHITE);
         JPanel nameP = new JPanel(new BorderLayout(4,4)); nameP.setOpaque(false);
         JLabel nl = new JLabel("Device name:"); nl.setForeground(new Color(0x9A9AA5)); nameP.add(nl, BorderLayout.WEST); nameP.add(nameField, BorderLayout.CENTER);
-        bottom.add(localOnly); bottom.add(requireApproval); bottom.add(notifications); bottom.add(nameP);
+        JButton copyLink = new JButton("Copy Phone Control Link");
+        styleGhost(copyLink);
+        copyLink.addActionListener(e -> copyScreenLink());
+        JPanel nameRow = new JPanel(new BorderLayout(6,6)); nameRow.setOpaque(false);
+        nameRow.add(nameP, BorderLayout.CENTER); nameRow.add(copyLink, BorderLayout.EAST);
+        bottom.add(localOnly); bottom.add(requireApproval); bottom.add(notifications); bottom.add(nameRow);
         root.add(bottom, BorderLayout.SOUTH);
 
         frame.setContentPane(root);
         refreshIp();
+        startScreenServer();
     }
 
     void stylePrimary(JButton b){ b.setBackground(new Color(0x6A0DAD)); b.setForeground(Color.WHITE); b.setFocusPainted(false); }
@@ -167,7 +182,35 @@ public class LinkCtrlDesktop {
     void styleGhost(JButton b){ b.setBackground(new Color(0x1C1C22)); b.setForeground(new Color(0xF0F0F5)); b.setFocusPainted(false); }
     void styleCheck(JCheckBox c){ c.setOpaque(false); c.setForeground(new Color(0xD8D8E0)); }
 
-    void refreshIp() { ipLabel.setText("This PC: " + getLocalIp() + "  •  Port: " + TCP_PORT + "  •  ID: " + deviceId); }
+    void refreshIp() { 
+        ipLabel.setText("This PC: " + getLocalIp() + "  •  Port: " + TCP_PORT + "  •  ID: " + deviceId); 
+        String url = "http://" + getLocalIp() + ":" + screenPort + "/?token=" + screenToken;
+        screenShareLabel.setText("Phone control link: " + url + "  (token: " + screenToken + ")");
+    }
+
+    void startScreenServer() {
+        try {
+            screenServer = new ScreenServer(screenPort, screenToken);
+            screenServer.start();
+            log("Screen share server started: http://" + getLocalIp() + ":" + screenPort + " (token " + screenToken + ")");
+            log("On your phone (same Wi-Fi), open that link to view/control this PC.");
+        } catch (Throwable t) {
+            log("Screen share server failed to start: " + t);
+            screenShareLabel.setText("Screen share unavailable: " + t.getMessage());
+        }
+    }
+
+    void copyScreenLink() {
+        String url = "http://" + getLocalIp() + ":" + screenPort + "/";
+        String text = url + "  (token: " + screenToken + ")";
+        try {
+            java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(text);
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+            JOptionPane.showMessageDialog(frame, "Copied:\n" + text + "\n\nOpen this on your phone (same Wi-Fi) and enter the token.");
+        } catch (Exception e) {
+            alert("Could not copy link: " + e.getMessage());
+        }
+    }
 
     // Networking
     void broadcastLoop() {
@@ -419,6 +462,7 @@ public class LinkCtrlDesktop {
         running = false;
         try { sendRaw(M_DISCONNECT+"|"+esc("Desktop app closed")); } catch (Exception ignored) {}
         disconnectInternal("App closed");
+        try { if (screenServer!=null) screenServer.stop(); } catch (Exception ignored) {}
         try { if (udpSocket!=null) udpSocket.close(); } catch (Exception ignored) {}
         try { if (serverSocket!=null) serverSocket.close(); } catch (Exception ignored) {}
         frame.dispose();

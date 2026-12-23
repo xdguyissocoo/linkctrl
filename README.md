@@ -33,39 +33,33 @@ The desktop version is a Java app (works on all OSes).
 **Requirement:** Java 8+ installed (recommended: https://adoptium.net)
 
 ### Windows
-#### Option A: Download ZIP (easy)
+#### Option A (Recommended): Git clone + click-to-run (no terminal needed after clone)
+```bash
+git clone https://github.com/xdguyissocoo/linkctrl.git
+```
+Then open the `linkctrl` folder and double-click **`LINKCTRL-Desktop.bat`**.
+
+#### Option B: Download ZIP
 1. Open Releases: https://github.com/xdguyissocoo/linkctrl/releases/latest
 2. Download `LINKCTRL-Windows.zip`
 3. Extract it
 4. Double-click `run-linkctrl-windows.bat`
 
-#### Option B: Git clone
+### Linux (git clone + clickable app launcher)
+#### Option A (Recommended): Git clone + click-to-run
 ```bash
 git clone https://github.com/xdguyissocoo/linkctrl.git
 cd linkctrl
+chmod +x LINKCTRL-Desktop.sh
 ```
-Then extract `LINKCTRL-Windows.zip` and run `run-linkctrl-windows.bat`.
+Then in your file manager open the `linkctrl` folder and double-click **`LINKCTRL-Desktop.sh`** (choose "Run" if prompted).  
+(You can also run it from terminal with `./LINKCTRL-Desktop.sh`.)
 
-### Linux (includes git clone method)
-#### Option A: Download ZIP
+#### Option B: Download ZIP
 1. Open Releases: https://github.com/xdguyissocoo/linkctrl/releases/latest
 2. Download `LINKCTRL-Linux.zip`
 3. Extract it
-4. Run:
-```bash
-chmod +x run-linkctrl-linux.sh
-./run-linkctrl-linux.sh
-```
-
-#### Option B: Git clone (Linux)
-```bash
-git clone https://github.com/xdguyissocoo/linkctrl.git
-cd linkctrl
-unzip LINKCTRL-Linux.zip -d LINKCTRL-Linux
-cd LINKCTRL-Linux
-chmod +x run-linkctrl-linux.sh
-./run-linkctrl-linux.sh
-```
+4. Run `./run-linkctrl-linux.sh`
 
 If Java is missing (Ubuntu/Debian):
 ```bash
@@ -74,25 +68,30 @@ sudo apt install -y openjdk-17-jre
 ```
 
 ### macOS
-#### Option A: Download ZIP
-1. Open Releases: https://github.com/xdguyissocoo/linkctrl/releases/latest
-2. Download `LINKCTRL-macOS.zip`
-3. Extract it
-4. Run `run-linkctrl-mac.command` (or `java -jar LINKCTRL-Desktop.jar`)
-
-#### Option B: Git clone
+#### Option A (Recommended): Git clone + click-to-run
 ```bash
 git clone https://github.com/xdguyissocoo/linkctrl.git
 cd linkctrl
-unzip LINKCTRL-macOS.zip -d LINKCTRL-macOS
-cd LINKCTRL-macOS
-chmod +x run-linkctrl-mac.command
-./run-linkctrl-mac.command
+chmod +x LINKCTRL-Desktop.command
 ```
+Then double-click **`LINKCTRL-Desktop.command`** in Finder.
+
+#### Option B: Download ZIP
+1. Open Releases: https://github.com/xdguyissocoo/linkctrl/releases/latest
+2. Download `LINKCTRL-macOS.zip`
+3. Extract it
+4. Run `run-linkctrl-mac.command`
+
+### How to share/control PC screen from phone (works now)
+1. Start LINKCTRL Desktop on your PC (double-click the launcher).
+2. On the PC app, copy the **Phone control link** shown at the top (includes token).
+3. Make sure phone and PC are on the **same Wi-Fi/LAN**.
+4. On Android, open LINKCTRL → Remote Session → paste the link into **"View & Control PC Screen"** → Open.
+5. The phone browser will show the PC screen and let you tap/type to control it.
 
 ### PC Notes (all OS)
 - Use **Local Mode** (same Wi-Fi/LAN) for both devices.
-- Allow firewall prompts on first run (UDP `17830`, TCP `17831`).
+- Allow firewall prompts on first run (UDP `17830`, TCP `17831`, TCP `17832` for screen share).
 - If a stranger connects, use **Kick Stranger / Disconnect**.
 
 ---

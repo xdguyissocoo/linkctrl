@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LINKCTRL Desktop
+Comment=LINKCTRL PC screen share and remote control (local network)
+Exec=sh -c '"$(dirname "%k")/LINKCTRL-Desktop.sh"'
+Terminal=false
+Icon=utilities-terminal
+Categories=Network;Utility;
