@@ -93,11 +93,12 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 6. Press Back to leave the screen view.
 
 ### How to view/control Android phone from PC (reverse, `LINKCTRL-Android-Full.apk` only)
-1. On Android, install `LINKCTRL-Android-Full.apk` → open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission.
-2. Enable **LINKCTRL** in Android **Accessibility settings** (tap "Accessibility On/Off") so the PC can send taps, swipes and Back/Home/Recents keys.
-3. Tap **Copy Phone Link** (or read the link shown) and paste it into the **Android phone link** field in LINKCTRL Desktop on your PC.
-4. Click **Control Android Phone** on the PC: a live phone-screen window opens. Click/drag/tap on it to control your phone, use Back/Home/Recents/Notifications/Quick buttons, or click **Screen Only** for a full-screen phone view (Esc or double-click restores controls).
-5. On the phone, tap **Stop Phone Control / Revoke Token** (or the ongoing notification) to end immediately. Sessions also auto-expire after 10 minutes.
+1. On Android, install `LINKCTRL-Android-Full.apk` → open LINKCTRL → **Remote Session** → **Let PC Control This Phone (reverse)** → tap **Start Phone Screen Sharing** and grant the screen-capture permission. On Android 14+, choose **Entire screen** (the app requests whole-display capture automatically; do not select a single app).
+2. Enable **LINKCTRL** in Android **Accessibility settings** (tap "Accessibility On/Off") so the PC mouse can send taps, drags, swipes, scroll and Back/Home/Recents keys.
+3. For PC keyboard typing: tap **Enable Keyboard**, toggle on **LINKCTRL Keyboard**, then tap **Select Keyboard** and choose **LINKCTRL Keyboard** as the active input method.
+4. Tap **Copy Phone Link** (or read the link shown) and paste it into the **Android phone link** field in LINKCTRL Desktop on your PC.
+5. Click **Control Android Phone** on the PC: a live whole-phone window opens. Click/drag/tap to control, move the mouse for a pointer, scroll wheel to scroll, right-click = Back, middle-click = Home, double-click = double-tap; type directly on your PC keyboard (or use the text box + Enter/Space/Del/arrow buttons). Click **Screen Only** for a full-screen phone view (Esc restores controls).
+6. On the phone, tap **Stop Phone Control / Revoke Token** (or the ongoing notification) to end immediately. Sessions also auto-expire after 10 minutes.
 
 ### PC Notes (all OS)
 - Use **Local Mode** (same Wi-Fi/LAN) for both devices.
@@ -119,7 +120,7 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 - **Kick Stranger / Disconnect** owner control
 - Local session/control channel (chat/text/tap/back/home) + file-offer metadata
 - **PC screen view/control** in immersive full screen (only the PC screen shown) — in both builds
-- **Full build only:** Phone screen sharing server (MediaProjection, random token, 10-minute expiry, owner stop/revoke) and Accessibility input injector (taps, swipes, Back/Home/Recents/Notifications/Quick Settings — does not read window content or other apps)
+- **Full build only:** Whole-phone screen sharing server (MediaProjection whole default display on Android 14+, random token, 10-minute expiry, owner stop/revoke), Accessibility mouse/touch injector (taps, drags, swipes, scroll, double-tap, Back/Home/Recents/Notifications/Quick Settings — does not read window content or other apps), and optional companion **LINKCTRL Keyboard** (IME) for PC keyboard typing
 
 ### Desktop companion (Windows/Linux/macOS)
 - Local network device discovery
@@ -128,7 +129,7 @@ Then double-click **`LINKCTRL-Desktop.command`** in Finder.
 - Chat / remote text channel
 - **Kick Stranger / Disconnect**
 - **PC screen share/control server** (Java Robot, token + LAN-only)
-- **Android phone screen viewer/controller** (live JPEG stream + click/drag/tap/swipe/keys/text)
+- **Android phone screen viewer/controller** (live whole-phone JPEG stream + interactive mouse click/drag/scroll/double-tap/right-click Back + PC keyboard typing)
 
 > Note: Both directions use local-network HTTP with random tokens and LAN-only checks, not internet-grade TLS/E2EE. OS permissions (screen capture / accessibility) are required.
 
@@ -172,8 +173,8 @@ To minimize detection, use **`LINKCTRL-Android.apk`** (recommended): it is relea
 Verify the APK you downloaded matches its SHA-256:
 
 ```
-3a4d809642fb04089229c4bcf9f6cd54fc5c35c91e6c624bb5addc14c83d0df8  LINKCTRL-Android.apk
-bce39b660f2b76c18deaca9f32b42526a90e967049efc88dae5d619bd5660726  LINKCTRL-Android-Full.apk
+27dbbad9013cc0937e07188ed1828f9735edf7b1fbea267bf3e38f742929e9d1  LINKCTRL-Android.apk
+c290bc4834bcc80aa96b42239285ce0238d6105ae8cab6ab3581a997724bf878  LINKCTRL-Android-Full.apk
 ```
 
 Install steps when Play Protect blocks the install:

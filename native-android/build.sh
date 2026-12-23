@@ -21,7 +21,8 @@ if [ "$MODE" = "lite" ]; then
   cp app/src/lite/res/values/strings.xml "$BUILD/res/values/strings.xml"
   cp -r app/src/main/java "$BUILD/src"
   rm -f "$BUILD/src/com/linkctrl/app/PhoneAccessibilityService.java" \
-        "$BUILD/src/com/linkctrl/app/PhoneScreenServerService.java"
+        "$BUILD/src/com/linkctrl/app/PhoneScreenServerService.java" \
+        "$BUILD/src/com/linkctrl/app/LcKeyboardService.java"
   cp -r app/src/lite/java/. "$BUILD/src/"
   MANIFEST=app/src/lite/AndroidManifest.xml
   KEYSTORE=keystore/linkctrl-lite.jks

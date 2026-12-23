@@ -318,6 +318,7 @@ public class PhoneScreenServerService extends Service {
                             ("{\"ok\":true,\"w\":" + screenW + ",\"h\":" + screenH
                                     + ",\"capture\":" + (latestJpeg != null)
                                     + ",\"accessibility\":" + PhoneAccessibilityService.isEnabled(this)
+                                    + ",\"keyboard\":" + (LcKeyboardService.getInstance() != null)
                                     + ",\"remainingMs\":" + getRemainingMs() + "}").getBytes(StandardCharsets.UTF_8));
                     break;
                 case "/shot.jpg":
@@ -338,48 +339,99 @@ public class PhoneScreenServerService extends Service {
         }
     }
 
+    private volatile float pointerX = 0.5f, pointerY = 0.5f;
+    private volatile long lastKeyboardNotice = 0;
+
     private void dispatchEvent(Map<String, String> p) {
         PhoneAccessibilityService ax = PhoneAccessibilityService.getInstance();
-        if (ax == null) { lastError = "Accessibility service not enabled"; return; }
         String type = p.get("type");
         if (type == null) return;
+
+        // Normalized cursor tracking (no injection on hover)
+        float[] pt = point(p);
+        if (pt != null) {
+            pointerX = pt[0] / Math.max(1f, screenW);
+            pointerY = pt[1] / Math.max(1f, screenH);
+        }
+
         switch (type) {
+            case "hover": {
+                // pointer position updated above; no touch injection
+                break;
+            }
+            case "text": {
+                LcKeyboardService ime = LcKeyboardService.getInstance();
+                if (ime != null && ime.commit(p.get("text"))) break;
+                if (System.currentTimeMillis() - lastKeyboardNotice > 20000) {
+                    lastKeyboardNotice = System.currentTimeMillis();
+                    lastError = "Enable LINKCTRL Keyboard in Android Settings to type from PC";
+                    notifyOwner("Keyboard not active", "Select 'LINKCTRL Keyboard' in Android Settings → System → Keyboard to type from your PC.");
+                }
+                break;
+            }
+            case "keycode": {
+                LcKeyboardService ime = LcKeyboardService.getInstance();
+                int code;
+                try { code = Integer.parseInt(p.get("code")); } catch (Exception e) { code = -1; }
+                if (code > 0 && ime != null && ime.sendKey(code)) break;
+                if (ax != null && code == 67) ax.key("back");
+                break;
+            }
+            case "dbltap": {
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                final float tx = t[0], ty = t[1];
+                ax.tap(tx, ty);
+                main.postDelayed(() -> { PhoneAccessibilityService a = PhoneAccessibilityService.getInstance(); if (a != null) a.tap(tx, ty); }, 110);
+                break;
+            }
+            case "scroll": {
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float dy = flt(p.get("dy"), 0.25f);
+                float y2 = Math.max(0.04f, Math.min(0.96f, pointerY + dy));
+                ax.swipe(pointerX * screenW, pointerY * screenH, pointerX * screenW, y2 * screenH, 240);
+                break;
+            }
             case "tap": case "click": {
-                float[] pt = point(p);
-                if (pt != null) ax.tap(pt[0], pt[1]);
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                ax.tap(t[0], t[1]);
                 break;
             }
             case "key": {
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
                 ax.key(p.get("key"));
                 break;
             }
             case "swipe": {
-                float x1 = flt(p.get("x1"), 0.5f), y1 = flt(p.get("y1"), 0.5f);
-                float x2 = flt(p.get("x2"), 0.5f), y2 = flt(p.get("y2"), 0.5f);
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float x1 = flt(p.get("x1"), pointerX), y1 = flt(p.get("y1"), pointerY);
+                float x2 = flt(p.get("x2"), pointerX), y2 = flt(p.get("y2"), pointerY);
                 ax.swipe(x1 * screenW, y1 * screenH, x2 * screenW, y2 * screenH, (long) flt(p.get("duration"), 300));
                 break;
             }
             case "down": {
-                float[] pt = point(p);
-                if (pt != null) {
-                    synchronized (pathLock) {
-                        dragX.clear(); dragY.clear();
-                        dragX.add(pt[0] * screenW); dragY.add(pt[1] * screenH);
-                    }
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                synchronized (pathLock) {
+                    dragX.clear(); dragY.clear();
+                    dragX.add(t[0]); dragY.add(t[1]);
                 }
                 break;
             }
             case "move": {
-                float[] pt = point(p);
-                if (pt != null) synchronized (pathLock) {
-                    if (!dragX.isEmpty()) { dragX.add(pt[0] * screenW); dragY.add(pt[1] * screenH); }
+                if (ax == null) break;
+                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
+                synchronized (pathLock) {
+                    if (!dragX.isEmpty()) { dragX.add(t[0]); dragY.add(t[1]); }
                 }
                 break;
             }
             case "up": {
-                float[] pt = point(p);
+                if (ax == null) { lastError = "Accessibility service not enabled"; break; }
+                float[] t = pt != null ? pt : new float[]{pointerX * screenW, pointerY * screenH};
                 synchronized (pathLock) {
-                    if (pt != null && !dragX.isEmpty()) { dragX.add(pt[0] * screenW); dragY.add(pt[1] * screenH); }
+                    if (!dragX.isEmpty()) { dragX.add(t[0]); dragY.add(t[1]); }
                     if (dragX.size() >= 2) {
                         float[] xs = new float[dragX.size()], ys = new float[dragY.size()];
                         for (int i = 0; i < xs.length; i++) { xs[i] = dragX.get(i); ys[i] = dragY.get(i); }

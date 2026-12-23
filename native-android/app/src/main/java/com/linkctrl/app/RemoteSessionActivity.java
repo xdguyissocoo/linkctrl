@@ -126,6 +126,26 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         pblp.topMargin = Ui.dp(this,8); phoneBtns.setLayoutParams(pblp);
         phoneCard.addView(phoneBtns);
+
+        LinearLayout kbBtns = Ui.row(this);
+        Button kbOn = Ui.ghostBtn(this, "Enable Keyboard");
+        Button kbPick = Ui.ghostBtn(this, "Select Keyboard");
+        kbOn.setLayoutParams(pb1); kbPick.setLayoutParams(pb2);
+        kbOn.setOnClickListener(v -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)); }
+            catch (Exception e) { Toast.makeText(this, "Cannot open keyboard settings", Toast.LENGTH_SHORT).show(); }
+        });
+        kbPick.setOnClickListener(v -> {
+            try {
+                android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                imm.showInputMethodPicker();
+            } catch (Exception e) { Toast.makeText(this, "Cannot open keyboard picker", Toast.LENGTH_SHORT).show(); }
+        });
+        kbBtns.addView(kbOn); kbBtns.addView(kbPick);
+        LinearLayout.LayoutParams kblp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        kblp.topMargin = Ui.dp(this,8); kbBtns.setLayoutParams(kblp);
+        phoneCard.addView(kbBtns);
         Button stopPhone = Ui.dangerBtn(this, "Stop Phone Control / Revoke Token");
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         stlp.topMargin = Ui.dp(this,8); stopPhone.setLayoutParams(stlp);
@@ -135,7 +155,7 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
             Toast.makeText(this, "Phone control stopped. Token revoked.", Toast.LENGTH_SHORT).show();
         });
         phoneCard.addView(stopPhone);
-        TextView phoneHint = Ui.muted(this, "Owner approval required: you must grant screen capture. Enable LINKCTRL Accessibility for taps/swipes/keys. Auto-stops after 10 minutes. Same Wi-Fi + token only.");
+        TextView phoneHint = Ui.muted(this, "Choose 'Entire screen' when Android asks what to share. Enable LINKCTRL Accessibility for mouse taps/swipes/Back/Home, and select 'LINKCTRL Keyboard' in Android Keyboard settings to type from your PC keyboard. Auto-stops after 10 minutes. Same Wi-Fi + token only.");
         phoneHint.setPadding(0, Ui.dp(this,8),0,0); phoneCard.addView(phoneHint);
         root.addView(phoneCard);
 
@@ -190,7 +210,19 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
         try {
             android.media.projection.MediaProjectionManager mpm =
                     (android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-            startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJECTION);
+            android.content.Intent captureIntent = null;
+            if (Build.VERSION.SDK_INT >= 34) {
+                // Force whole default display capture (avoids "App window only" chooser on Android 14+).
+                // Called reflectively so this APK still builds against the Android 33 SDK.
+                try {
+                    Class<?> cfg = Class.forName("android.media.projection.MediaProjectionConfig");
+                    Object defaultDisplay = cfg.getMethod("createConfigForDefaultDisplay").invoke(null);
+                    captureIntent = (Intent) mpm.getClass()
+                            .getMethod("createScreenCaptureIntent", cfg).invoke(mpm, defaultDisplay);
+                } catch (Throwable ignored) {}
+            }
+            if (captureIntent == null) captureIntent = mpm.createScreenCaptureIntent();
+            startActivityForResult(captureIntent, REQ_PROJECTION);
         } catch (Exception e) {
             Toast.makeText(this, "Cannot request screen capture: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -219,7 +251,8 @@ public class RemoteSessionActivity extends Activity implements LinkCtrlService.L
             String link = PhoneScreenServerService.getLink();
             phoneLinkView.setText(link);
             phoneStatus.setText("ACTIVE • " + link + "\nExpires in " + (PhoneScreenServerService.getRemainingMs() / 60000) + " min"
-                    + (PhoneAccessibilityService.isEnabled(this) ? " • Touch control ON" : " • Enable Accessibility for touch/key control")
+                    + (PhoneAccessibilityService.isEnabled(this) ? " • Touch control ON" : " • Enable Accessibility for mouse control")
+                    + (LcKeyboardService.getInstance() != null ? " • PC keyboard ON" : " • Select LINKCTRL Keyboard to type from PC")
                     + (PhoneScreenServerService.getLastClientIp().isEmpty() ? "" : " • Last client: " + PhoneScreenServerService.getLastClientIp()));
             phoneStatus.setTextColor(Ui.GREEN);
         } else {
