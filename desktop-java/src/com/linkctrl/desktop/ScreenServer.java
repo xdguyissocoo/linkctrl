@@ -376,9 +376,11 @@ public class ScreenServer {
             "button.danger{background:#8B1E1E;}" +
             "input{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:10px;padding:10px;min-width:120px;}" +
             "#status{font-size:12px;color:#9a9aa5;margin-top:6px;}" +
-            "#wrap{padding:8px;flex:1;min-height:0;}" +
-            "#screen{width:100%;height:auto;max-height:72vh;border-radius:10px;border:1px solid #2a2a33;background:#111;touch-action:none;object-fit:contain;}" +
+            "#wrap{padding:0;flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center;}" +
+            "#screen{width:100vw;height:100vh;max-height:100vh;border-radius:0;border:none;background:#000;touch-action:none;object-fit:contain;display:block;}" +
             ".hint{font-size:12px;color:#9a9aa5;padding:0 10px 10px;}" +
+            "#floatMenu{position:fixed;right:8px;top:8px;z-index:20;background:rgba(20,20,24,0.35);color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:6px 8px;font-size:11px;display:none;backdrop-filter: blur(2px);}" +
+            "#floatMenu.show{display:block;}" +
             ".panel{display:none;}" +
             ".panel.active{display:block;}" +
             "#mousePanel{position:relative;padding:8px;flex:1;min-height:0;}" +
@@ -407,9 +409,9 @@ public class ScreenServer {
             " <div id='status'>Secure local mode. Enter token and Connect. Same Wi-Fi only.</div>" +
             "</div>" +
 
+            "<button id='floatMenu' onclick='toggleMenu()'>Menu</button>" +
             "<div id='screenPanel' class='panel active'>" +
             " <div id='wrap'><img id='screen' src='' alt='PC screen will appear here'/></div>" +
-            " <div class='hint'>Screen mode: tap to click, drag to move. Use Mouse/Keyboard modes for dedicated full-screen control.</div>" +
             "</div>" +
 
             "<div id='mousePanel' class='panel'>" +
@@ -473,7 +475,8 @@ public class ScreenServer {
             "const saved=localStorage.getItem('lc_token'); if(!q('token').value && saved){q('token').value=saved;}" +
             "function toggleRun(){running=!running; q('runBtn').textContent=running?'Pause':'Resume'; status.textContent=running?'Live/ready.':'Paused.'; if(running) loadFrame(); }" +
             "function toggleFull(){ if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(()=>{}); } else { document.exitFullscreen().catch(()=>{}); } }" +
-            "function setMode(m){ mode=m; ['screen','mouse','keyboard'].forEach(x=>{ q(x+'Panel').classList.toggle('active',x===m); const b=q('mode'+x.charAt(0).toUpperCase()+x.slice(1)); if(b) b.className=(x===m?'blue':'alt'); }); const top=document.querySelector('.top'); if(m==='mouse'||m==='keyboard'){ top.style.display='none'; } else { top.style.display='block'; } status.textContent='Mode: '+m.toUpperCase() + (token?'':' (connect first)'); if(m==='screen') loadFrame(); }" +
+            "function setMode(m){ mode=m; ['screen','mouse','keyboard'].forEach(x=>{ q(x+'Panel').classList.toggle('active',x===m); const b=q('mode'+x.charAt(0).toUpperCase()+x.slice(1)); if(b) b.className=(x===m?'blue':'alt'); }); const top=document.querySelector('.top'); const fm=q('floatMenu'); if(m==='mouse'||m==='keyboard'){ top.style.display='none'; fm.className=''; } else { top.style.display='none'; fm.className='show'; } status.textContent='Mode: '+m.toUpperCase() + (token?'':' (connect first)'); if(m==='screen') loadFrame(); }" +
+            "function toggleMenu(){ const top=document.querySelector('.top'); const show=top.style.display==='none'; top.style.display=show?'block':'none'; q('floatMenu').textContent=show?'Hide Menu':'Menu'; }" +
             "function loadFrame(){ if(!running||!token) return; img.src='/shot.jpg?token='+encodeURIComponent(token)+'&t='+Date.now(); }" +
             "img.addEventListener('load',()=>{ if(mode==='screen') status.textContent='Live screen connected (same Wi-Fi).'; });" +
             "img.addEventListener('error',()=>{ if(token && mode==='screen') status.textContent='Cannot load screen. Check token/network/permissions.'; });" +
@@ -498,7 +501,7 @@ public class ScreenServer {
             "function mouseClick(kind){ ensureCursor(); const r=pad.getBoundingClientRect(); if(kind==='double'){ sendEvent({type:'dblclick',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'left'}); } else if(kind==='right'){ sendEvent({type:'click',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'right'}); } else { sendEvent({type:'click',x:cursor.x,y:cursor.y,w:r.width,h:r.height,btn:'left'}); } }" +
             "function sendScroll(dy){ sendEvent({type:'scroll',dy:String(dy)}); }" +
             "window.addEventListener('resize',()=>{ cursor.init=false; });" +
-            "setMode(getModeFromUrl()); if(q('token').value.trim()){ connect(); }" +
+            "setMode(getModeFromUrl()); if(q('token').value.trim()){ connect(); } else { setTimeout(()=>{ try{ if(mode==='screen'){ document.querySelector('.top').style.display='block'; q('floatMenu').className='show'; q('floatMenu').textContent='Hide Menu'; } }catch(e){} }, 50); }" +
             "</script></body></html>";
     }
 }
